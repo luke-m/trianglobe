@@ -25,6 +25,12 @@ services:
     build: .
     ports:
       - "8080:8080"
+    environment:
+      # Reach the db by its Compose service name, not localhost — inside the
+      # Compose network "db" resolves to the Postgres container.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/trianglobe
+      SPRING_DATASOURCE_USERNAME: trianglobe
+      SPRING_DATASOURCE_PASSWORD: trianglobe
     depends_on:
       db:
         condition: service_healthy
