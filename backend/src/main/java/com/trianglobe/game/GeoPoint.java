@@ -15,4 +15,17 @@ public record GeoPoint(double lat, double lng) {
 			throw new IllegalArgumentException("longitude out of range: " + lng);
 		}
 	}
+
+	/** Mean Earth radius of the spherical model Haversine assumes. */
+	private static final double EARTH_RADIUS_KM = 6371.0;
+
+	/** Great-circle distance to another point (Haversine formula). */
+	public Distance distanceTo(GeoPoint other) {
+		double latDelta = other.lat - this.lat;
+		double longDelta = other.lng - this.lng;
+		double a = Math.pow(Math.sin(Math.toRadians(latDelta) / 2), 2)
+				+ Math.cos(Math.toRadians(this.lat)) * Math.cos(Math.toRadians(other.lat)) * Math.pow(Math.sin(Math.toRadians(longDelta) / 2), 2);
+		double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+		return new Distance(EARTH_RADIUS_KM * c);
+	}
 }
