@@ -1,0 +1,18 @@
+package com.trianglobe.game;
+
+/**
+ * Outcome of one submitted guess — a closed Hit/Miss union, the Java twin of
+ * the guess table's hit-XOR-miss check constraint. A miss reveals only the
+ * distance to the closest unfound target: no direction, no identity
+ * (server-authoritative, SPEC §2).
+ */
+public sealed interface GuessResult {
+
+	/** Tap landed inside the bullseye: the target is revealed with its rank. */
+	record Hit(Target target, Score points, int guessesRemaining) implements GuessResult {
+	}
+
+	/** Tap missed every unfound target. */
+	record Miss(Distance toClosestUnfound, int guessesRemaining) implements GuessResult {
+	}
+}
