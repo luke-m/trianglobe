@@ -5,7 +5,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlaySessionTest {
 
@@ -19,8 +22,17 @@ class PlaySessionTest {
 	private static final List<Target> TARGETS =
 			List.of(PARIS, MONTREAL, KINSHASA, ABIDJAN, CASABLANCA);
 
+	/** Far enough from every target to always be a miss. */
+	private static final GeoPoint MARSEILLE = new GeoPoint(43.2965, 5.3698);
+
 	private PlaySession newSession() {
 		return new PlaySession(TARGETS, BullseyeRadius.DEFAULT);
+	}
+
+	private void findAllTargets(PlaySession session) {
+		for (Target target : TARGETS) {
+			session.submitGuess(target.location());
+		}
 	}
 
 	@Test
@@ -53,11 +65,10 @@ class PlaySessionTest {
 		PlaySession session = newSession();
 
 		// Marseille is sufficiently far enough from any target
-		GeoPoint marseille = new GeoPoint(43.2965, 5.3698);
-		GuessResult result = session.submitGuess(marseille);
+		GuessResult result = session.submitGuess(MARSEILLE);
 
 		GuessResult.Miss miss = assertInstanceOf(GuessResult.Miss.class, result);
-		assertEquals(marseille.distanceTo(PARIS.location()), miss.toClosestUnfound());
+		assertEquals(MARSEILLE.distanceTo(PARIS.location()), miss.toClosestUnfound());
 		assertEquals(7, miss.guessesRemaining());
 	}
 
@@ -67,22 +78,123 @@ class PlaySessionTest {
 
 		session.submitGuess(PARIS.location());
 
-		GeoPoint marseille = new GeoPoint(43.2965, 5.3698);
-		GuessResult result = session.submitGuess(marseille);
+		GuessResult result = session.submitGuess(MARSEILLE);
 		GuessResult.Miss miss = assertInstanceOf(GuessResult.Miss.class, result);
 	
 		assertEquals(6, miss.guessesRemaining());
-		assertEquals(marseille.distanceTo(CASABLANCA.location()), miss.toClosestUnfound());
+		assertEquals(MARSEILLE.distanceTo(CASABLANCA.location()), miss.toClosestUnfound());
 	}
 
 	@Test
 	void firstTapIsAMissSecondTapIsAHitDoesntThrow() {
 		PlaySession session = newSession();
 
-		GeoPoint marseille = new GeoPoint(43.2965, 5.3698);
-		session.submitGuess(marseille);
+		session.submitGuess(MARSEILLE);
 
 		GuessResult result = session.submitGuess(PARIS.location());
 		assertInstanceOf(GuessResult.Hit.class, result);
+	}
+
+	// --- completion (SPEC §2: the session ends on all-found or budget spent) ---
+
+	@Test
+	void aFreshSessionIsNotCompleted() {
+		assertFalse(newSession().isCompleted());
+	}
+
+	@Test
+	void sessionIsStillRunningWhileTargetsRemainAndGuessesAreLeft() {
+		PlaySession session = newSession();
+
+		session.submitGuess(PARIS.location());
+		session.submitGuess(MARSEILLE);
+
+		assertFalse(session.isCompleted());
+	}
+
+	@Test
+	void findingEveryTargetCompletesTheSession() {
+		PlaySession session = newSession();
+
+		findAllTargets(session);
+
+		// 5 guesses used, 3 still in the budget — all-found ends it anyway
+		assertTrue(session.isCompleted());
+	}
+
+	@Test
+	void spendingTheWholeGuessBudgetCompletesTheSession() {
+		PlaySession session = newSession();
+
+		for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
+			session.submitGuess(MARSEILLE);
+		}
+
+		assertTrue(session.isCompleted());
+	}
+
+	@Test
+	void completedSessionRejectsFurtherGuesses() {
+		PlaySession session = newSession();
+		findAllTargets(session);
+
+		// the aggregate refuses — no service outside it gets to decide this
+		assertThrows(IllegalStateException.class, () -> session.submitGuess(MARSEILLE));
+	}
+
+	@Test
+	void exhaustedSessionRejectsFurtherGuesses() {
+		PlaySession session = newSession();
+		for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
+			session.submitGuess(MARSEILLE);
+		}
+
+		assertThrows(IllegalStateException.class, () -> session.submitGuess(PARIS.location()));
+	}
+
+	// --- scoring (SPEC §2: 100 per target, 25 per unused guess, max 575) ---
+
+	@Test
+	void scoreIsNotAvailableWhileTheSessionIsRunning() {
+		PlaySession session = newSession();
+		session.submitGuess(PARIS.location());
+
+		// mirrors play_session's session_score_iff_completed constraint:
+		// a score exists exactly when the session is finished, never before
+		assertThrows(IllegalStateException.class, session::score);
+	}
+
+	@Test
+	void findingEverythingWithGuessesToSpareScoresTheMaximum() {
+		PlaySession session = newSession();
+
+		findAllTargets(session);
+
+		// 5 × 100 + 3 unused × 25 = 575, the ceiling ScoreTest documents
+		assertEquals(new Score(575), session.score());
+	}
+
+	@Test
+	void scoreCountsFoundTargetsAndUnusedGuessesTogether() {
+		PlaySession session = newSession();
+
+		session.submitGuess(MARSEILLE);
+		session.submitGuess(MARSEILLE);
+		findAllTargets(session);
+
+		// 7 guesses used: 5 × 100 + 1 unused × 25
+		assertEquals(new Score(525), session.score());
+	}
+
+	@Test
+	void spendingEveryGuessWithoutFindingAnythingScoresZero() {
+		PlaySession session = newSession();
+
+		for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
+			session.submitGuess(MARSEILLE);
+		}
+
+		// no targets, no unused guesses
+		assertEquals(Score.ZERO, session.score());
 	}
 }
