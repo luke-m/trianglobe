@@ -1,7 +1,11 @@
 package com.trianglobe.game;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Aggregate root for one player's attempt at one puzzle. Every game rule runs
@@ -18,6 +22,11 @@ public class PlaySession {
 	private final List<Guess> guesses = new ArrayList<>();
 
 	public PlaySession(List<Target> targets, BullseyeRadius bullseyeRadius) {
+		if (targets.isEmpty()) {
+			// otherwise isCompleted() is vacuously true and the session is over
+			// before the first tap: "all targets found" holds for no targets
+			throw new IllegalArgumentException("a session needs at least one target");
+		}
 		this.targets = List.copyOf(targets);
 		this.bullseyeRadius = bullseyeRadius;
 	}
@@ -28,7 +37,7 @@ public class PlaySession {
 	 * screen does not care which of the two stopped the session.
 	 */
 	public boolean isCompleted() {
-		return foundTargetCount() == targets.size() || guesses.size() >= GUESS_BUDGET;
+		return foundTargetIds().size() == targets.size() || guesses.size() >= GUESS_BUDGET;
 	}
 
 	/**
@@ -46,7 +55,7 @@ public class PlaySession {
 					"score is final only once the session is completed; "
 							+ guesses.size() + " of " + GUESS_BUDGET + " guesses used");
 		}
-		Score foundTargets = Score.FOUND_TARGET.times(foundTargetCount());
+		Score foundTargets = Score.FOUND_TARGET.times(foundTargetIds().size());
 		Score unusedGuesses = Score.UNUSED_GUESS_BONUS.times(GUESS_BUDGET - guesses.size());
 		return foundTargets.plus(unusedGuesses);
 	}
@@ -59,33 +68,47 @@ public class PlaySession {
 			throw new IllegalStateException("session is completed; no further guesses accepted");
 		}
 
-		Distance smallestDistance = new Distance(Double.MAX_VALUE);
-		List<Target> unfoundTargets = new ArrayList<>();
-		for (Target target : targets) {
-			if (!guesses.stream().anyMatch(g -> g.isHit() && java.util.Objects.equals(g.matchedTargetId(), target.id()))) {
-				unfoundTargets.add(target);
-			}
+		List<Target> unfound = unfoundTargets();
+
+		// Lowest rank wins when two targets share one bullseye: the list is
+		// rank-ordered and findFirst keeps that order.
+		Optional<Target> struck = unfound.stream()
+				.filter(target -> bullseyeRadius.contains(point.distanceTo(target.location())))
+				.findFirst();
+
+		if (struck.isPresent()) {
+			Target target = struck.get();
+			guesses.add(new Guess(guesses.size() + 1, point, target.id(), null));
+			return new GuessResult.Hit(target, Score.FOUND_TARGET, GUESS_BUDGET - guesses.size());
 		}
-		for (Target target : unfoundTargets) {
-			Distance distanceToTarget = point.distanceTo(target.location());
-			if (distanceToTarget.compareTo(smallestDistance) < 0) {
-				smallestDistance = distanceToTarget;
-			}
-			if (bullseyeRadius.contains(distanceToTarget)) {
-				guesses.add(new Guess(guesses.size() + 1, point, target.id(), null));
-				return new GuessResult.Hit(target, Score.FOUND_TARGET, GUESS_BUDGET - guesses.size());
-			}
-		}
-		
-		guesses.add(new Guess(guesses.size() + 1, point, null, smallestDistance));
-		return new GuessResult.Miss(smallestDistance, GUESS_BUDGET - guesses.size());
+
+		// orElseThrow documents an invariant rather than handling a case: an
+		// incomplete session always has at least one unfound target left.
+		Distance toClosestUnfound = unfound.stream()
+				.map(target -> point.distanceTo(target.location()))
+				.min(Comparator.naturalOrder())
+				.orElseThrow();
+
+		guesses.add(new Guess(guesses.size() + 1, point, null, toClosestUnfound));
+		return new GuessResult.Miss(toClosestUnfound, GUESS_BUDGET - guesses.size());
 	}
 
 	/**
-	 * A target can never be hit twice (submitGuess matches unfound targets
-	 * only), so counting hit guesses counts found targets.
+	 * Single source of truth for "what has been found". A hit always carries a
+	 * target id (the Guess invariant), so no null ever reaches the set.
 	 */
-	private int foundTargetCount() {
-		return (int) guesses.stream().filter(Guess::isHit).count();
+	private Set<Long> foundTargetIds() {
+		return guesses.stream()
+				.filter(Guess::isHit)
+				.map(Guess::matchedTargetId)
+				.collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** The only targets a guess may ever match (SPEC §2). */
+	private List<Target> unfoundTargets() {
+		Set<Long> found = foundTargetIds();
+		return targets.stream()
+				.filter(target -> !found.contains(target.id()))
+				.toList();
 	}
 }

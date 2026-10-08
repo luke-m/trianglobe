@@ -36,6 +36,14 @@ class PlaySessionTest {
 	}
 
 	@Test
+	void aSessionNeedsAtLeastOneTarget() {
+		// without this the session would report itself completed on creation:
+		// "every target found" is vacuously true for an empty list
+		assertThrows(IllegalArgumentException.class,
+				() -> new PlaySession(List.of(), BullseyeRadius.DEFAULT));
+	}
+
+	@Test
 	void tapInsideTheBullseyeIsAHitRevealingThatTarget() {
 		PlaySession session = newSession();
 
