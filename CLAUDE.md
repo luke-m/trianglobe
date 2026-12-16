@@ -43,11 +43,17 @@ ends with Lukas's approval before the next one starts.
 - **Agentic log:** after each feature, append an entry to `docs/agentic-log.md` — where
   Claude was wrong, what Lukas corrected, where the spec was unclear, what worked. Real
   incidents only, nothing smoothed over.
+- **End of feature = end of thread.** Once the feature is pushed with CI green and the log
+  entry is written, say so plainly and propose the next step as a new session (a session
+  card with a self-contained brief). Specs, log and memory carry the context; the old
+  thread is not continued.
 
 ## Reporting
 
-Report in behaviour, test results and open decisions — not in code excerpts. Every report
-states:
+Report in behaviour, test results and open decisions — not in code excerpts. Keep the
+language plain, but **name the technical term** the first time a concept comes up (e.g.
+"race condition", "check-then-act", "isolation level", "upsert"), so Lukas has the
+vocabulary for interviews. Every report states:
 
 - what behaves differently now, phrased against the acceptance criteria;
 - gate results: which suites ran, pass/fail counts, CI status;
