@@ -65,3 +65,17 @@ against the Docker Compose stack.
 - **Clarify with recommendations** settled five edge cases in one round trip.
 - **Exact field whitelist in the leak test:** any new response field fails the test with
   "needs a spec change", which turns "server-authoritative" into a mechanical check.
+
+## Chore — Swagger UI / OpenAPI docs (2026-12-16)
+
+- **Compatibility checked at the source, not from memory:** springdoc's FAQ matrix maps
+  Spring Boot 4.1.x to springdoc 3.1–3.2; cross-checked against the parent POMs on Maven
+  Central (3.2.0 is built on Boot 4.1.2, 3.2.1+ already on 4.2). A web summary alone had
+  given the matrix only as a paraphrase.
+- **Lukas corrected the agent's recommendation:** the agent recommended exposing Swagger UI
+  in production ("the API is public anyway"). Lukas pushed back: a click-to-write console on
+  an API without auth or rate limiting invites abuse. Now dev-profile only, with a test that
+  production serves neither the document nor the UI. The underlying gap (no rate limit on
+  session creation) belongs in the M3 spec.
+- **Report UI mismatch:** the agent pointed to a question "in the box"; Lukas didn't see any
+  box. Open questions now go into the message text itself.
