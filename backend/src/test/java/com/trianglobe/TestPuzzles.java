@@ -33,11 +33,15 @@ public final class TestPuzzles {
 
 	/** Inserts a puzzle with the five fixture targets; returns the puzzle id. */
 	public static long insert(JdbcClient jdbc, LocalDate date, String status) {
+		return insert(jdbc, date, status, QUESTION);
+	}
+
+	public static long insert(JdbcClient jdbc, LocalDate date, String status, String question) {
 		long puzzleId = jdbc.sql("""
 				insert into puzzle (date, question_text, source_note, as_of_date, bullseye_radius_km, status)
 				values (?, ?, 'test fixture', ?, ?, ?)
 				returning id""")
-				.params(date, QUESTION, date, BULLSEYE_RADIUS_KM, status)
+				.params(date, question, date, BULLSEYE_RADIUS_KM, status)
 				.query(Long.class)
 				.single();
 		// insert in reverse rank order, so a test proves the read side sorts

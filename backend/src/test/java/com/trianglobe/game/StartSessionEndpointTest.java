@@ -1,0 +1,242 @@
+package com.trianglobe.game;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.trianglobe.MutableClock;
+import com.trianglobe.PostgresIntegrationTest;
+import com.trianglobe.TestPuzzles;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Spec 001 over real HTTP and real Postgres: one test per acceptance criterion. */
+@AutoConfigureMockMvc
+@Import(StartSessionEndpointTest.FixedClock.class)
+class StartSessionEndpointTest extends PostgresIntegrationTest {
+
+	/** 12:00 Berlin on the test day: far from any day boundary. */
+	private static final Instant NOON_BERLIN = Instant.parse("2026-12-16T11:00:00Z");
+	private static final LocalDate TODAY = LocalDate.of(2026, 12, 16);
+
+	/** The only fields a client may see. Anything else is a potential leak. */
+	private static final Set<String> ALLOWED_FIELDS = Set.of(
+			"sessionId", "questionText", "guessBudget", "guessesRemaining",
+			"targetCount", "bullseyeRadiusKm", "completed");
+
+	@TestConfiguration
+	static class FixedClock {
+		@Bean
+		@Primary
+		MutableClock testClock() {
+			return new MutableClock();
+		}
+	}
+
+	@Autowired
+	private MockMvc mvc;
+	@Autowired
+	private MutableClock clock;
+
+	private final ObjectMapper json = new ObjectMapper();
+
+	@BeforeEach
+	void itIsNoonInBerlin() {
+		clock.set(NOON_BERLIN);
+	}
+
+	private ResultActions start(String deviceId) throws Exception {
+		var request = post("/api/sessions");
+		if (deviceId != null) {
+			request = request.header("X-Device-Id", deviceId);
+		}
+		return mvc.perform(request);
+	}
+
+	private ResultActions start(UUID device) throws Exception {
+		return start(device.toString());
+	}
+
+	private long rows(String table) {
+		return jdbc.sql("select count(*) from " + table).query(Long.class).single();
+	}
+
+	// AC 1, 2, 4
+	@Test
+	void aNewPlayerStartsTodaysPuzzle() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+
+		start(UUID.randomUUID())
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.sessionId").isNumber())
+				.andExpect(jsonPath("$.questionText").value(TestPuzzles.QUESTION))
+				.andExpect(jsonPath("$.guessBudget").value(8))
+				.andExpect(jsonPath("$.guessesRemaining").value(8))
+				.andExpect(jsonPath("$.targetCount").value(5))
+				.andExpect(jsonPath("$.bullseyeRadiusKm").value(TestPuzzles.BULLSEYE_RADIUS_KM))
+				.andExpect(jsonPath("$.completed").value(false));
+
+		assertEquals(1, rows("player"));
+		assertEquals(1, rows("play_session"));
+	}
+
+	// AC 3 — the leak test
+	@Test
+	void theResponseRevealsNothingAboutTheTargets() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+
+		String body = start(UUID.randomUUID()).andReturn().getResponse().getContentAsString();
+
+		// 1. only whitelisted fields, at any depth
+		assertEquals(new TreeSet<>(ALLOWED_FIELDS), allFieldNames(json.readTree(body)),
+				"response must contain exactly the allowed fields — a new field needs a spec change");
+		// 2. no target value anywhere in the raw text
+		for (TestPuzzles.FixtureTarget target : TestPuzzles.TARGETS) {
+			assertFalse(body.contains(target.name()), "leaks target name " + target.name());
+			assertFalse(body.contains(Double.toString(target.lat())), "leaks latitude of " + target.name());
+			assertFalse(body.contains(Double.toString(target.lng())), "leaks longitude of " + target.name());
+		}
+	}
+
+	// AC 5
+	@Test
+	void theSamePlayerGetsTheSameSessionBackLater() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+		UUID device = UUID.randomUUID();
+		String first = start(device).andReturn().getResponse().getContentAsString();
+		long sessionId = json.readTree(first).get("sessionId").asLong();
+
+		start(device)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sessionId").value(sessionId))
+				.andExpect(jsonPath("$.guessesRemaining").value(8));
+
+		assertEquals(1, rows("play_session"));
+	}
+
+	// AC 7
+	@Test
+	void theDayTurnsOverAtMidnightBerlinNotUtc() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED", "question of the 16th");
+		TestPuzzles.insert(jdbc, TODAY.plusDays(1), "PUBLISHED", "question of the 17th");
+
+		clock.set(Instant.parse("2026-12-16T22:59:00Z")); // 23:59 in Berlin
+		start(UUID.randomUUID()).andExpect(jsonPath("$.questionText").value("question of the 16th"));
+
+		clock.set(Instant.parse("2026-12-16T23:00:00Z")); // 00:00 in Berlin, still the 16th in UTC
+		start(UUID.randomUUID()).andExpect(jsonPath("$.questionText").value("question of the 17th"));
+	}
+
+	// AC 8
+	@Test
+	void noPuzzleTodayIsA404ProblemAndWritesNothing() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY.minusDays(1), "PUBLISHED");
+
+		start(UUID.randomUUID())
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.status").value(404));
+
+		assertEquals(0, rows("player"));
+		assertEquals(0, rows("play_session"));
+	}
+
+	// AC 9
+	@Test
+	void aMissingDeviceIdIsA400Problem() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+
+		start((String) null)
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+		assertEquals(0, rows("player"));
+	}
+
+	// AC 9
+	@Test
+	void aDeviceIdThatIsNotAUuidIsA400Problem() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+
+		for (String invalid : new String[] { "", "   ", "not-a-uuid", "x".repeat(65) }) {
+			start(invalid)
+					.andExpect(status().isBadRequest())
+					.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+		}
+
+		assertEquals(0, rows("player"));
+	}
+
+	// AC 10
+	@Test
+	void draftAndScheduledPuzzlesAreInvisible() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "DRAFT");
+		start(UUID.randomUUID()).andExpect(status().isNotFound());
+
+		jdbc.sql("update puzzle set status = 'SCHEDULED'").update();
+		start(UUID.randomUUID()).andExpect(status().isNotFound());
+
+		assertEquals(0, rows("player"));
+	}
+
+	// AC 11
+	@Test
+	void aFinishedSessionComesBackMarkedCompleted() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+		UUID device = UUID.randomUUID();
+		long sessionId = json.readTree(start(device).andReturn().getResponse().getContentAsString())
+				.get("sessionId").asLong();
+		for (int seq = 1; seq <= PlaySession.GUESS_BUDGET; seq++) {
+			jdbc.sql("insert into guess (session_id, seq, lat, lng, distance_km) values (?, ?, -60, -150, 9000)")
+					.params(sessionId, seq).update();
+		}
+
+		String body = start(device)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sessionId").value(sessionId))
+				.andExpect(jsonPath("$.completed").value(true))
+				.andExpect(jsonPath("$.guessesRemaining").value(0))
+				.andReturn().getResponse().getContentAsString();
+
+		assertEquals(new TreeSet<>(ALLOWED_FIELDS), allFieldNames(json.readTree(body)));
+	}
+
+	/** Every property name in the document, at any nesting depth. */
+	private static Set<String> allFieldNames(JsonNode node) {
+		Set<String> names = new TreeSet<>();
+		if (node.isObject()) {
+			for (var property : node.properties()) {
+				names.add(property.getKey());
+				names.addAll(allFieldNames(property.getValue()));
+			}
+		}
+		else if (node.isArray()) {
+			for (JsonNode element : node) {
+				names.addAll(allFieldNames(element));
+			}
+		}
+		return names;
+	}
+}
