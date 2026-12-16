@@ -1,6 +1,6 @@
 # 001 — Start today's session
 
-**Status:** clarified · **Milestone:** M1 · **Owner:** Lukas
+**Status:** implemented 2026-12-16 · **Milestone:** M1 · **Owner:** Lukas
 
 ## What
 
