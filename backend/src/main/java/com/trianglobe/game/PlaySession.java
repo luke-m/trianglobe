@@ -1,6 +1,7 @@
 package com.trianglobe.game;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,58 @@ public class PlaySession {
 		}
 		this.targets = List.copyOf(targets);
 		this.bullseyeRadius = bullseyeRadius;
+	}
+
+	/**
+	 * Rebuilds a session from its stored guesses (ADR 003: the domain is
+	 * reloaded from storage on every request). The history is checked against
+	 * the same rules submitGuess enforces, so stored data no real game could
+	 * have produced — a ninth guess, a target found twice, a hit on a foreign
+	 * target — fails loudly here instead of turning into wrong game behaviour.
+	 *
+	 * <p>Stored miss distances are taken as recorded, not recomputed: they are
+	 * what the player was shown.
+	 */
+	public static PlaySession restore(List<Target> targets, BullseyeRadius bullseyeRadius, List<Guess> storedGuesses) {
+		PlaySession session = new PlaySession(targets, bullseyeRadius);
+		Set<Long> targetIds = targets.stream().map(Target::id).collect(Collectors.toUnmodifiableSet());
+
+		for (Guess guess : storedGuesses) {
+			if (session.isCompleted()) {
+				throw new IllegalArgumentException(
+						"stored guess " + guess.seq() + " comes after the session was already completed");
+			}
+			if (guess.seq() != session.guesses.size() + 1) {
+				throw new IllegalArgumentException(
+						"stored guesses out of sequence: expected " + (session.guesses.size() + 1) + ", got " + guess.seq());
+			}
+			if (guess.isHit()) {
+				if (!targetIds.contains(guess.matchedTargetId())) {
+					throw new IllegalArgumentException(
+							"stored hit on target " + guess.matchedTargetId() + " which is not part of this puzzle");
+				}
+				if (session.foundTargetIds().contains(guess.matchedTargetId())) {
+					throw new IllegalArgumentException(
+							"stored hit on target " + guess.matchedTargetId() + " which was already found");
+				}
+			}
+			session.guesses.add(guess);
+		}
+		return session;
+	}
+
+	/** Every guess so far, in order. Read-only: only submitGuess adds guesses. */
+	public List<Guess> guesses() {
+		return Collections.unmodifiableList(guesses);
+	}
+
+	/**
+	 * Guesses the player can still make. Zero once the session is completed,
+	 * even if budget is left over — leftover budget counts towards the score
+	 * but can no longer be played (spec 001 AC 11).
+	 */
+	public int guessesRemaining() {
+		return isCompleted() ? 0 : GUESS_BUDGET - guesses.size();
 	}
 
 	/**
