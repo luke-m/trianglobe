@@ -35,6 +35,13 @@ curl -i -X POST localhost:8080/api/sessions -H "X-Device-Id: $(uuidgen)"
 
 Tests: `./mvnw verify` (backend) · `npm test` (frontend)
 
+**API docs:** with the `dev` profile (both commands above), Swagger UI is at
+http://localhost:8080/swagger-ui.html and the OpenAPI document at `/v3/api-docs`.
+"Try it out" sends real requests to the running app and writes to its database.
+Both are **off in production** — decided 2026-12-16: the API has no authentication or
+rate limiting yet, so production should not advertise a click-to-write console.
+Revisit once JWT and rate limiting land (M3).
+
 ## Architecture, briefly
 
 One production container: the Vite build is baked into the Spring Boot jar's static

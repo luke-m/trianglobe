@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.JsonNode;
@@ -20,9 +21,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The generated OpenAPI document (what Swagger UI renders) describes the game API
- * correctly — and, being client-facing, carries no target data either.
+ * correctly — and, being client-facing, carries no target data either. The docs
+ * are switched on here as the dev profile does; {@link ApiDocsOffByDefaultTest}
+ * covers production.
  */
 @AutoConfigureMockMvc
+@TestPropertySource(properties = {"springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
 class ApiDocsTest extends PostgresIntegrationTest {
 
 	@Autowired
