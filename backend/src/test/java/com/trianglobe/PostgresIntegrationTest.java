@@ -1,9 +1,10 @@
 package com.trianglobe;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -12,13 +13,26 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * CLAUDE.md). Subclass this instead of repeating container setup.
  */
 @SpringBootTest
-@Testcontainers
 public abstract class PostgresIntegrationTest {
 
-	// static + singleton pattern: ONE container serves every test subclass in
-	// the JVM, started before the first test that needs it. Spring caches the
-	// application context across subclasses, so the pairing stays consistent.
-	@Container
+	// Singleton container: started once per JVM in the static block and never
+	// stopped by JUnit (Testcontainers' Ryuk removes it when the JVM exits).
+	// Deliberately NOT @Testcontainers/@Container: that pair stops the container
+	// after each test class, while Spring keeps the cached context pointing at
+	// the dead port — the second integration test class then fails to connect.
 	@ServiceConnection
 	static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+
+	static {
+		POSTGRES.start();
+	}
+
+	@Autowired
+	protected JdbcClient jdbc;
+
+	/** Every test starts from empty tables: the container is shared, the data is not. */
+	@BeforeEach
+	void emptyAllTables() {
+		jdbc.sql("truncate guess, play_session, player, target, puzzle restart identity cascade").update();
+	}
 }
