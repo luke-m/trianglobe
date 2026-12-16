@@ -29,16 +29,21 @@ public class PlaySessionStore {
 	 * callers read back the same row. Nobody sees an error.
 	 */
 	@Transactional
-	public long startOrGet(long playerId, long puzzleId) {
-		jdbc.sql("""
+	public StartedSession startOrGet(long playerId, long puzzleId) {
+		int inserted = jdbc.sql("""
 				insert into play_session (player_id, puzzle_id) values (?, ?)
 				on conflict on constraint session_one_attempt_per_puzzle do nothing""")
 				.params(playerId, puzzleId)
 				.update();
-		return jdbc.sql("select id from play_session where player_id = ? and puzzle_id = ?")
+		long id = jdbc.sql("select id from play_session where player_id = ? and puzzle_id = ?")
 				.params(playerId, puzzleId)
 				.query(Long.class)
 				.single();
+		return new StartedSession(id, inserted == 1);
+	}
+
+	/** created is true only for the one call whose insert actually happened. */
+	public record StartedSession(long id, boolean created) {
 	}
 
 	/** The session's guesses in play order, as the domain knows them. */

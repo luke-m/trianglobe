@@ -19,7 +19,9 @@ import com.trianglobe.content.PublishedPuzzles;
 import com.trianglobe.player.Players;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Spec 001 AC 2, 5, 6 and the plan's "rebuilt session behaves like the
@@ -53,7 +55,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 
 	@Test
 	void firstStartStoresOneFreshSession() {
-		long id = store.startOrGet(playerId, puzzle.id());
+		long id = store.startOrGet(playerId, puzzle.id()).id();
 
 		assertEquals(1, sessionRows());
 		var row = jdbc.sql("select player_id, puzzle_id, guesses_used, completed_at, score from play_session where id = ?")
@@ -66,10 +68,16 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	}
 
 	@Test
-	void startingAgainReturnsTheSameSession() {
-		long first = store.startOrGet(playerId, puzzle.id());
+	void onlyTheCallThatInsertedReportsTheSessionAsCreated() {
+		assertTrue(store.startOrGet(playerId, puzzle.id()).created());
+		assertFalse(store.startOrGet(playerId, puzzle.id()).created());
+	}
 
-		long second = store.startOrGet(playerId, puzzle.id());
+	@Test
+	void startingAgainReturnsTheSameSession() {
+		long first = store.startOrGet(playerId, puzzle.id()).id();
+
+		long second = store.startOrGet(playerId, puzzle.id()).id();
 
 		assertEquals(first, second);
 		assertEquals(1, sessionRows());
@@ -77,7 +85,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 
 	@RepeatedTest(5)
 	void simultaneousStartsCreateExactlyOneSession() throws Exception {
-		List<Long> ids = Concurrently.run(8, () -> store.startOrGet(playerId, puzzle.id()));
+		List<Long> ids = Concurrently.run(8, () -> store.startOrGet(playerId, puzzle.id()).id());
 
 		assertEquals(1, Set.copyOf(ids).size(), "every caller must get the same session id");
 		assertEquals(1, sessionRows());
@@ -123,7 +131,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	}
 
 	private void assertRoundTrip(Consumer<PlaySession> play) {
-		long sessionId = store.startOrGet(playerId, puzzle.id());
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
 		PlaySession original = PlaySessionFactory.fresh(puzzle);
 		play.accept(original);
 		writeGuesses(sessionId, original.guesses());
