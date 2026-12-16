@@ -2,8 +2,59 @@
 
 Daily geography puzzle — find 5 cities on a 3D globe from one trivia question.
 Spring Boot 4 / Java 21 backend, React + TypeScript + Vite frontend.
-The full spec is in `docs/SPEC.md` — read it before planning any feature work.
+The full spec is in `docs/SPEC.md`, the project principles in `docs/constitution.md`,
+architecture decisions in `docs/adr/`. Read them before planning any feature work.
 This is a portfolio project: backend quality is the point, not feature count.
+
+## Roles
+
+- **Claude writes all code and all tests.**
+- **Lukas owns spec, architecture and product decisions, quality assurance, and review of
+  risky changes.** He reads code only by exception.
+- **New architecture decisions:** Claude proposes (options, trade-offs, a recommendation),
+  Lukas decides, Claude records it as `docs/adr/NNN-title.md` — context, decision, why,
+  what was rejected. Existing ADRs stay binding.
+
+## Feature workflow (Spec Driven Development)
+
+Every feature lives in `specs/NNN-feature-name/` and moves through these steps. Each step
+ends with Lukas's approval before the next one starts.
+
+1. **Specify** — `spec.md`: what and why, numbered testable acceptance criteria. Written
+   together; Lukas has the last word.
+2. **Clarify** — Claude asks all open questions, edge cases and failure cases in one go.
+   The answers go into `spec.md`, not just into the chat.
+3. **Plan** — `plan.md`: technical approach, affected packages, migrations, API/DTO
+   changes, risk spots. Lukas approves.
+4. **Tasks** — `tasks.md`: small, independently testable steps, each traced to the
+   acceptance criteria it covers.
+5. **Implement** — every acceptance criterion becomes a failing test first, then the
+   implementation. Work through the tasks without stopping after each one; stop when the
+   feature is done or when something contradicts the spec.
+
+- **Changes start in the spec, never in the code.** If implementation shows the spec is
+  wrong or incomplete, stop, propose the spec change, continue only after approval.
+- **Done means all gates are green:** `./mvnw verify`, frontend typecheck + lint + tests +
+  build, and CI on the pushed commit. Nothing is reported as done before that.
+- **Small chores outside a feature** (dependency bumps, typo fixes, config) need no spec
+  folder, but the same gates.
+- **Milestone discipline:** features come from the current milestone (`docs/SPEC.md` §9).
+  Out-of-scope ideas are parked in the spec, not implemented.
+- **Agentic log:** after each feature, append an entry to `docs/agentic-log.md` — where
+  Claude was wrong, what Lukas corrected, where the spec was unclear, what worked. Real
+  incidents only, nothing smoothed over.
+
+## Reporting
+
+Report in behaviour, test results and open decisions — not in code excerpts. Every report
+states:
+
+- what behaves differently now, phrased against the acceptance criteria;
+- gate results: which suites ran, pass/fail counts, CI status;
+- open decisions and any deviation from spec or plan;
+- **Needs human review:** every change touching security, authorization, data integrity,
+  migrations or server-authoritative game logic — name the area and give a one-sentence
+  reason why it is risky. Write "none" explicitly when there is none.
 
 ## Architecture rules
 
@@ -13,41 +64,15 @@ This is a portfolio project: backend quality is the point, not feature count.
 - **Packages by domain, not by layer:** `game`, `content`, `player`, `stats`. Never create top-level `controller`/`service`/`repository` packages.
 - **Boring over clever.** No new dependencies or infrastructure without explicit justification. Deliberately excluded already: PostGIS, Redis, CQRS, event sourcing.
 
-## Workflow rules
+## Engineering rules
 
-- **Test-first for game rules:** write the failing JUnit test before implementing any rule in the `game` package. For plumbing — controllers, DTOs, repositories, config — test-after is fine; don't let ceremony stall a slice.
+- **Tests verify behaviour, not implementation:** assert on observable outcomes (guess
+  results, HTTP responses, persisted state), not on internal calls or private structure.
+  Mock only at real boundaries.
 - Integration tests use **Testcontainers with real Postgres — never H2**.
 - Every schema change is a **new Flyway migration**; never edit an applied migration.
 - All tunables (scoring constants, default bullseye radius, guess budget) are **named constants or config properties** — no inline magic numbers.
-- **Conventional commits:** `feat:`, `fix:`, `test:`, `refactor:`, `chore:`.
-- **Milestone discipline:** only work on the current milestone (`docs/SPEC.md` §9). Park out-of-scope ideas instead of implementing them.
-
-## Pacing
-
-Recalibrated 2026-10-02 after a two-month standstill. The previous one-unit-per-turn rhythm
-solved a real problem in July (too much code at once, not understood) but made every session
-long and front-loaded — so sessions stopped happening. Momentum now outranks thoroughness.
-
-- **One coherent slice per turn** — a class plus its test, an endpoint plus its test, one
-  migration. Explain it after it exists rather than before each file.
-- **Claude implements by default; Lukas reviews.** The goal is that he can defend every
-  decision, and reading a diff and interrogating it satisfies that. Code he can't follow is
-  still worthless, so the explanation after each slice stays mandatory.
-- **TODO(human) on request only.** When Lukas wants a rep in Java he asks, and then gets a
-  whole red-green cycle rather than a single branch — not the default working mode.
-- **Predict-first on request only** — no longer required before every new concept.
-- **An approved plan is a roadmap, not blanket permission** for a whole milestone. Still stop
-  at the end of a slice and wait; the slice may just be a vertical one now.
-
-## Learning workflow
-
-This project doubles as interview preparation — Lukas must be able to defend every design decision.
-
-- **Explain-back at milestone boundaries,** not every session: 2–3 "why" questions (not "what")
-  about what was built. Mid-milestone, skip it unless he asks.
-- **ADRs when a decision is genuinely worth defending in an interview** — 3–5 sentences in
-  `docs/adr/NNN-title.md`: context, decision, why, what was rejected. Write one when the
-  decision actually comes up; don't maintain a backlog of ADRs to backfill for completeness.
+- **Conventional commits:** `feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`.
 
 ## Commands
 
