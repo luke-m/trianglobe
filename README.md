@@ -18,14 +18,19 @@ Docker · GitHub Actions · AWS (EC2, ECR, IAM/OIDC) via Terraform
 ## Local development
 
 ```bash
-# Backend (http://localhost:8080)
-cd backend && ./mvnw spring-boot:run
+# Backend (http://localhost:8080) — needs the Compose Postgres running;
+# the dev profile creates a sample puzzle for today
+docker compose up -d db
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
 # Frontend dev server (http://localhost:5173, proxies /api to :8080)
 cd frontend && npm install && npm run dev
 
-# Full stack as it runs in production (http://localhost:8080)
+# Full stack in the production image, with the dev sample puzzle (http://localhost:8080)
 docker compose up --build
+
+# Start (or resume) today's session
+curl -i -X POST localhost:8080/api/sessions -H "X-Device-Id: $(uuidgen)"
 ```
 
 Tests: `./mvnw verify` (backend) · `npm test` (frontend)

@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -43,7 +44,7 @@ class PuzzleEntity {
 	@Column(name = "status", nullable = false, length = 16)
 	private PuzzleStatus status;
 
-	@OneToMany(mappedBy = "puzzle")
+	@OneToMany(mappedBy = "puzzle", cascade = CascadeType.PERSIST)
 	@OrderBy("rank asc")
 	private List<TargetEntity> targets = new ArrayList<>();
 
@@ -59,6 +60,10 @@ class PuzzleEntity {
 		this.asOfDate = asOfDate;
 		this.bullseyeRadiusKm = bullseyeRadiusKm;
 		this.status = status;
+	}
+
+	void addTarget(String name, double lat, double lng, int rank) {
+		targets.add(new TargetEntity(this, name, lat, lng, rank));
 	}
 
 	Long id() {

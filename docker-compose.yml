@@ -1,6 +1,6 @@
 # Local full-stack check: `docker compose up --build` → http://localhost:8080
-# Postgres is unused by the app until M1; it is here so the local stack
-# already matches the spec's target shape (SPEC.md §4).
+# Same image as production, but with the `dev` profile: on startup it creates a
+# sample puzzle for today if none exists, so the game API can be played locally.
 services:
   db:
     image: postgres:16-alpine
@@ -31,6 +31,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/trianglobe
       SPRING_DATASOURCE_USERNAME: trianglobe
       SPRING_DATASOURCE_PASSWORD: trianglobe
+      # local only — production starts without a profile, so the sample
+      # puzzle seeder (content.DevSamplePuzzle) never exists there
+      SPRING_PROFILES_ACTIVE: dev
     depends_on:
       db:
         condition: service_healthy
