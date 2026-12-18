@@ -1,5 +1,6 @@
 package com.trianglobe.player;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,5 +39,14 @@ public class Players {
 				.param(device)
 				.query(Long.class)
 				.single();
+	}
+
+	/** The player for this device if there is one — never creates one (spec 002 AC 11). */
+	@Transactional(readOnly = true)
+	public Optional<Long> findIdForDevice(UUID deviceId) {
+		return jdbc.sql("select id from player where device_id = ?")
+				.param(deviceId.toString())
+				.query(Long.class)
+				.optional();
 	}
 }

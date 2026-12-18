@@ -58,4 +58,23 @@ class PublishedPuzzlesTest extends PostgresIntegrationTest {
 
 		assertTrue(publishedPuzzles.forDate(DAY).isEmpty());
 	}
+
+	// --- by id: the puzzle a session belongs to (spec 002) ----------------
+
+	@Test
+	void findsAPuzzleByIdWithItsTargetsInRankOrder() {
+		TestPuzzles.insert(jdbc, DAY.minusDays(1), "PUBLISHED");
+		long id = TestPuzzles.insert(jdbc, DAY, "PUBLISHED");
+
+		PublishedPuzzle puzzle = publishedPuzzles.byId(id).orElseThrow();
+
+		assertEquals(id, puzzle.id());
+		assertEquals(List.of(1, 2, 3, 4, 5), puzzle.targets().stream().map(PublishedPuzzle.Target::rank).toList());
+		assertEquals("Paris", puzzle.targets().getFirst().name());
+	}
+
+	@Test
+	void anUnknownIdFindsNothing() {
+		assertTrue(publishedPuzzles.byId(4711).isEmpty());
+	}
 }

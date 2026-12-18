@@ -19,11 +19,24 @@ public class PublishedPuzzles {
 	/** The PUBLISHED puzzle for that date; DRAFT and SCHEDULED puzzles don't exist to players. */
 	@Transactional(readOnly = true)
 	public Optional<PublishedPuzzle> forDate(LocalDate date) {
-		return puzzles.findWithTargets(date, PuzzleStatus.PUBLISHED)
-				.map(puzzle -> new PublishedPuzzle(
-						puzzle.id(),
-						puzzle.questionText(),
-						puzzle.bullseyeRadiusKm(),
-						puzzle.targets().stream().map(TargetEntity::toView).toList()));
+		return puzzles.findWithTargets(date, PuzzleStatus.PUBLISHED).map(PublishedPuzzles::toView);
+	}
+
+	/**
+	 * The puzzle a session was started for, whatever its date (spec 002 Q7:
+	 * yesterday's session stays playable). Not filtered by status: a session
+	 * exists only for a puzzle that was published when it started.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<PublishedPuzzle> byId(long puzzleId) {
+		return puzzles.findWithTargetsById(puzzleId).map(PublishedPuzzles::toView);
+	}
+
+	private static PublishedPuzzle toView(PuzzleEntity puzzle) {
+		return new PublishedPuzzle(
+				puzzle.id(),
+				puzzle.questionText(),
+				puzzle.bullseyeRadiusKm(),
+				puzzle.targets().stream().map(TargetEntity::toView).toList());
 	}
 }

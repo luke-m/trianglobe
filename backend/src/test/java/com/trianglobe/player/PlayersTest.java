@@ -1,6 +1,7 @@
 package com.trianglobe.player;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -44,6 +45,22 @@ class PlayersTest extends PostgresIntegrationTest {
 
 		assertEquals(first, second);
 		assertEquals(1, playerRows());
+	}
+
+	// --- lookup only (spec 002 AC 11) -------------------------------------
+
+	@Test
+	void lookingUpAKnownDeviceFindsItsPlayer() {
+		UUID device = UUID.randomUUID();
+		long id = players.idForDevice(device);
+
+		assertEquals(Optional.of(id), players.findIdForDevice(device));
+	}
+
+	@Test
+	void lookingUpAnUnknownDeviceFindsNothingAndWritesNothing() {
+		assertEquals(Optional.empty(), players.findIdForDevice(UUID.randomUUID()));
+		assertEquals(0, playerRows());
 	}
 
 	@Test

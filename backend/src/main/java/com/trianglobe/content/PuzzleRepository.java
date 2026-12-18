@@ -15,5 +15,11 @@ interface PuzzleRepository extends JpaRepository<PuzzleEntity, Long> {
 			where p.date = :date and p.status = :status""")
 	Optional<PuzzleEntity> findWithTargets(LocalDate date, PuzzleStatus status);
 
+	@Query("""
+			select p from PuzzleEntity p
+			left join fetch p.targets
+			where p.id = :id""")
+	Optional<PuzzleEntity> findWithTargetsById(long id);
+
 	boolean existsByDate(LocalDate date);
 }
