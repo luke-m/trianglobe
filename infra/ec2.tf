@@ -113,6 +113,15 @@ resource "aws_instance" "app" {
     region    = var.region
     ecr_url   = aws_ecr_repository.app.repository_url
     image_tag = var.image_tag
+
+    # ADR-002: Postgres as a container on this instance. Same image as
+    # Testcontainers and Compose; AWS's public mirror avoids Docker Hub limits.
+    postgres_image = "public.ecr.aws/docker/library/postgres:16-alpine"
+    # Small settings for the t3.micro's 1 GiB (the app's pool uses 10 connections).
+    postgres_shared_buffers  = "32MB"
+    postgres_max_connections = 20
+    swap_size_mb             = 1024
+    db_wait_attempts         = 60 # x 2 s
   })
 
   # Changed image_tag -> changed user_data -> fresh instance running the new

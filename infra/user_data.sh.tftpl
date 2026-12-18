@@ -1,16 +1,81 @@
 #!/bin/bash
 set -euo pipefail
 
-# First boot, bare Amazon Linux -> serving container. Logs: /var/log/cloud-init-output.log
+# First boot, bare Amazon Linux -> database + serving app. Logs: /var/log/cloud-init-output.log
+#
+# ADR-002 / spec 003: Postgres runs as a second container on this instance. Its
+# data lives on the root disk and dies with the instance on every redeploy —
+# accepted until a separate volume arrives (due before M3).
+#
+# Template note: Terraform fills in $${...} placeholders; plain $name is shell.
+
+# --- Swap: 1 GiB RAM holds the JVM and Postgres, swap absorbs the peaks ---
+dd if=/dev/zero of=/swapfile bs=1M count=${swap_size_mb} status=none
+chmod 600 /swapfile
+mkswap /swapfile > /dev/null
+swapon /swapfile
+echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+
 dnf install -y docker
 systemctl enable --now docker
 
+# --- Database password: generated here, never leaves this instance ---
+# It goes only into two root-only env files. Never echoed, never passed with
+# `docker run -e` (that would show in `ps` and in this boot log).
+umask 077
+install -d -m 700 /etc/trianglobe
+db_password=$(head -c 32 /dev/urandom | base64 | tr -d '/+=')
+cat > /etc/trianglobe/db.env << EOF
+POSTGRES_DB=trianglobe
+POSTGRES_USER=trianglobe
+POSTGRES_PASSWORD=$db_password
+EOF
+cat > /etc/trianglobe/app.env << EOF
+SPRING_DATASOURCE_URL=jdbc:postgresql://trianglobe-db:5432/trianglobe
+SPRING_DATASOURCE_USERNAME=trianglobe
+SPRING_DATASOURCE_PASSWORD=$db_password
+TRIANGLOBE_CONTENT_SAMPLEPUZZLE_ENABLED=true
+EOF
+unset db_password
+umask 022
+
+# --- Database: private network only, no port on the host ---
+# The app reaches it as "trianglobe-db" inside the network; nothing outside
+# the instance can (and the security group opens only 80/443 anyway).
+docker network create trianglobe
+docker run -d \
+  --name trianglobe-db \
+  --network trianglobe \
+  --restart always \
+  --env-file /etc/trianglobe/db.env \
+  -v trianglobe-db-data:/var/lib/postgresql/data \
+  ${postgres_image} \
+  -c shared_buffers=${postgres_shared_buffers} \
+  -c max_connections=${postgres_max_connections}
+
+# Start the app only once Postgres accepts TCP connections. (While the image
+# initialises a fresh database it listens on its local socket only, so a TCP
+# check does not report "ready" too early.)
+for attempt in $(seq 1 ${db_wait_attempts}); do
+  if docker exec trianglobe-db pg_isready -h localhost -U trianglobe -d trianglobe > /dev/null 2>&1; then
+    break
+  fi
+  if [ "$attempt" -eq ${db_wait_attempts} ]; then
+    echo "Postgres did not become ready; app not started" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+# --- App ---
 # Passwordless: the AWS CLI uses the instance role's credentials automatically.
 aws ecr get-login-password --region ${region} \
   | docker login --username AWS --password-stdin ${ecr_url}
 
 docker run -d \
   --name trianglobe \
+  --network trianglobe \
   --restart always \
+  --env-file /etc/trianglobe/app.env \
   -p 80:8080 \
   ${ecr_url}:${image_tag}
