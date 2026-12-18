@@ -66,9 +66,9 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
 
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
-  useBorders(globe, ready, countries)
+  const borders = useBorders(globe, ready, countries)
   useCappedPixelRatio(globe, ready)
-  useEffect(() => wake(), [rings, labels, countries, size, ready, wake])
+  useEffect(() => wake(), [rings, labels, borders, size, ready, wake])
 
   // Taps on a country, a ring or a label count like taps on the globe itself.
   const tap = (coords: { lat: number; lng: number }) => {
@@ -81,6 +81,8 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
         <ReactGlobe
           ref={globe}
           onGlobeReady={() => setReady(true)}
+          customLayerData={borders}
+          customThreeObject={(d: object) => (d as { lines: LineSegments }).lines}
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
@@ -165,11 +167,13 @@ function useRenderOnDemand(
 }
 
 /**
- * All country borders as ONE THREE.LineSegments added to the globe's scene: one draw call
- * instead of globe.gl's polygon layer, which built several objects per country part
- * (~8,000 draw calls per frame at 1:50m; issue #12).
+ * All country borders as ONE THREE.LineSegments: one draw call instead of globe.gl's
+ * polygon layer, which built several objects per country part (~8,000 draw calls per
+ * frame at 1:50m; issue #12). It goes into globe.gl's custom layer, which lives inside
+ * the globe's own group, so the borders scale and spin with the intro animation.
  */
 function useBorders(globe: React.RefObject<GlobeMethods | undefined>, ready: boolean, countries: Feature<Geometry>[]) {
+  const [layer, setLayer] = useState<{ lines: LineSegments }[]>([])
   useEffect(() => {
     const instance = globe.current
     if (!ready || !instance || countries.length === 0) return
@@ -179,13 +183,14 @@ function useBorders(globe: React.RefObject<GlobeMethods | undefined>, ready: boo
     const material = new LineBasicMaterial({ color: COLOR.border, transparent: true, opacity: BORDER_OPACITY })
     const lines = new LineSegments(geometry, material)
     lines.raycast = () => {} // decoration only: taps must reach the globe underneath
-    instance.scene().add(lines)
+    setLayer([{ lines }])
     return () => {
-      instance.scene().remove(lines)
+      setLayer([])
       geometry.dispose()
       material.dispose()
     }
   }, [globe, ready, countries])
+  return layer
 }
 
 function useCappedPixelRatio(globe: React.RefObject<GlobeMethods | undefined>, ready: boolean) {
