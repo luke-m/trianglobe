@@ -9,7 +9,7 @@ Tap to find them — misses tell you only the distance to the closest unfound ta
 
 **Live:** http://63.180.155.186 · **Spec:** [docs/SPEC.md](docs/SPEC.md) · **Decisions:** [docs/adr/](docs/adr/)
 
-**Stack:** Java 21 · Spring Boot · PostgreSQL · React + TypeScript + Vite + Tailwind ·
+**Stack:** Java 21 · Spring Boot · PostgreSQL · React + TypeScript + Next.js (static export) + Tailwind ·
 Docker · GitHub Actions · AWS (EC2, ECR, IAM/OIDC) via Terraform
 
 > **Status: M1 — domain core.** A full round is playable over the HTTP API, locally and
@@ -24,7 +24,7 @@ Docker · GitHub Actions · AWS (EC2, ECR, IAM/OIDC) via Terraform
 docker compose up -d db
 cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
-# Frontend dev server (http://localhost:5173, proxies /api to :8080)
+# Frontend dev server (http://localhost:3000, proxies /api to :8080)
 cd frontend && npm install && npm run dev
 
 # Full stack in the production image, with the dev sample puzzle (http://localhost:8080)
@@ -49,7 +49,7 @@ Revisit once JWT and rate limiting land (M3).
 
 ## Architecture, briefly
 
-One production container: the Vite build is baked into the Spring Boot jar's static
+One production container: the Next.js static export is baked into the Spring Boot jar's static
 resources at image build time (multi-stage [Dockerfile](Dockerfile)) — one origin, no CORS,
 one deploy unit. CI tests every push; on `main` it also pushes the image to ECR,
 authenticating via **GitHub OIDC** — no long-lived AWS keys exist anywhere. Hosting is a

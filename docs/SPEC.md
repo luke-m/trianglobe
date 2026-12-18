@@ -69,7 +69,7 @@ i18n, non-city target types, "hidden theme" weekly special mode, multiplayer.
 | Caching | Caffeine (in-process) for daily aggregate stats | Right-sized; Redis would be résumé-driven overkill |
 | Tests | JUnit 5, Mockito, Testcontainers (real Postgres), MockMvc | Testcontainers signals professional practice |
 | API docs | springdoc-openapi | Swagger UI for free |
-| Frontend | React + TypeScript + Vite + Tailwind, react-globe.gl | Existing strength; globe is the visual showcase |
+| Frontend | React + TypeScript + Next.js (App Router, static export inside the jar, [ADR 004](adr/004-nextjs-static-export.md)) + Tailwind, react-globe.gl | Existing strength; globe is the visual showcase |
 | Frontend tests | Vitest + Testing Library | Standard for the stack |
 | CI/CD | GitHub Actions: build, test, lint, Docker image | |
 | Deploy | AWS via Terraform: one EC2 instance running the app and Postgres as containers ([ADR 001](adr/001-single-ec2-over-fargate.md), [ADR 002](adr/002-postgres-container-on-ec2.md)) | Makes AWS/Terraform CV claims linkable; cost first, Fargate + RDS when real users arrive |

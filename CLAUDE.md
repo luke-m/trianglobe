@@ -1,7 +1,7 @@
 # Trianglobe
 
 Daily geography puzzle — find 5 cities on a 3D globe from one trivia question.
-Spring Boot 4 / Java 21 backend, React + TypeScript + Vite frontend.
+Spring Boot 4 / Java 21 backend, React + TypeScript + Next.js (static export, ADR-004) frontend.
 The full spec is in `docs/SPEC.md`, the project principles in `docs/constitution.md`,
 architecture decisions in `docs/adr/`. Read them before planning any feature work.
 This is a portfolio project: backend quality is the point, not feature count.
