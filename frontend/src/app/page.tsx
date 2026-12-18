@@ -1,11 +1,13 @@
-import { HealthStatus } from '../HealthStatus'
+import { Game } from '../game/Game'
 
 export default function HomePage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-950 text-slate-100">
-      <h1 className="text-5xl font-bold tracking-tight">Trianglobe</h1>
-      <p className="text-slate-400">Find the five. Solve the sphere.</p>
-      <HealthStatus />
+    <main className="flex min-h-screen flex-col items-center gap-4 bg-slate-950 py-6 text-slate-100">
+      <header className="text-center">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Trianglobe</h1>
+        <p className="text-sm text-slate-400">Find the five. Solve the sphere.</p>
+      </header>
+      <Game />
     </main>
   )
 }
