@@ -1,9 +1,11 @@
 # Local full-stack check: `docker compose up --build` → http://localhost:8080
-# Same image as production, but with the `dev` profile: on startup it creates a
-# sample puzzle for today if none exists, so the game API can be played locally.
+# Same image as production, but with the `dev` profile: it creates the sample
+# puzzle for today and tomorrow if none exists, so the game API can be played locally.
 services:
   db:
-    image: postgres:16-alpine
+    # Same image as Testcontainers and production, from AWS's public mirror of
+    # Docker's official image (no Docker Hub pull limit).
+    image: public.ecr.aws/docker/library/postgres:16-alpine
     environment:
       POSTGRES_DB: trianglobe
       POSTGRES_USER: trianglobe
