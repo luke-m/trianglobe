@@ -3,7 +3,21 @@ name: CI
 on:
   push:
     branches: [main]
+    # Skip the whole run when a commit touches only these files: they are not part of
+    # the build, the tests or the image. If every changed file matches, no job runs.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - ".vscode/**"
   pull_request:
+    paths-ignore: # keep in sync with the list above
+      - "**.md"
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - ".vscode/**"
 
 permissions:
   contents: read

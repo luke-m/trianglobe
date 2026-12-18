@@ -36,6 +36,8 @@ ends with Lukas's approval before the next one starts.
   wrong or incomplete, stop, propose the spec change, continue only after approval.
 - **Done means all gates are green:** `./mvnw verify`, frontend typecheck + lint + tests +
   build, and CI on the pushed commit. Nothing is reported as done before that.
+  Commits that touch only docs, specs or `.claude/`/`.vscode/` skip CI (`paths-ignore` in
+  `ci.yml`) and skip the local build gates too; say so in the report.
 - **Small chores outside a feature** (dependency bumps, typo fixes, config) need no spec
   folder, but the same gates.
 - **Milestone discipline:** features come from the current milestone (`docs/SPEC.md` §9).
