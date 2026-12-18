@@ -61,14 +61,14 @@ class PlaySessionRestoreTest {
 	}
 
 	@Test
-	void finishedSessionHasNoGuessesRemainingEvenWithBudgetLeft() {
-		// spec 001 AC 11: a finished session reports zero remaining — the
-		// unused guesses only count towards the score, they can't be played
+	void finishedSessionKeepsItsLeftoverGuesses() {
+		// spec 002 Q1 (amends 001 AC 11): five straight hits leave 3 of the
+		// budget; they are reported, and count towards the score
 		PlaySession session = live();
 		TARGETS.forEach(target -> session.submitGuess(target.location()));
 
 		assertTrue(session.isCompleted());
-		assertEquals(0, session.guessesRemaining());
+		assertEquals(3, session.guessesRemaining());
 	}
 
 	// --- restore: the four lifecycle cases ----------------------------------
@@ -112,7 +112,7 @@ class PlaySessionRestoreTest {
 		assertSameState(original, restored);
 		assertTrue(restored.isCompleted());
 		assertEquals(original.score(), restored.score());
-		assertThrows(IllegalStateException.class, () -> restored.submitGuess(PARIS.location()));
+		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(PARIS.location()));
 	}
 
 	@Test
@@ -125,7 +125,7 @@ class PlaySessionRestoreTest {
 		assertSameState(original, restored);
 		assertTrue(restored.isCompleted());
 		assertEquals(original.score(), restored.score());
-		assertThrows(IllegalStateException.class, () -> restored.submitGuess(MARSEILLE));
+		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(MARSEILLE));
 	}
 
 	@Test

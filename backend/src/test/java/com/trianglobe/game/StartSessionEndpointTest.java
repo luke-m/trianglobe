@@ -223,6 +223,27 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 		assertEquals(new TreeSet<>(ALLOWED_FIELDS), allFieldNames(json.readTree(body)));
 	}
 
+	// AC 11 as amended by spec 002 Q1: leftover guesses are reported
+	@Test
+	void aSessionFinishedEarlyReportsItsLeftoverGuesses() throws Exception {
+		long puzzleId = TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+		UUID device = UUID.randomUUID();
+		long sessionId = json.readTree(start(device).andReturn().getResponse().getContentAsString())
+				.get("sessionId").asLong();
+		var targetIds = jdbc.sql("select id from target where puzzle_id = ? order by rank")
+				.param(puzzleId).query(Long.class).list();
+		for (int i = 0; i < targetIds.size(); i++) {
+			var target = TestPuzzles.TARGETS.get(i);
+			jdbc.sql("insert into guess (session_id, seq, lat, lng, matched_target_id) values (?, ?, ?, ?, ?)")
+					.params(sessionId, i + 1, target.lat(), target.lng(), targetIds.get(i)).update();
+		}
+
+		start(device)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.completed").value(true))
+				.andExpect(jsonPath("$.guessesRemaining").value(3));
+	}
+
 	/** Every property name in the document, at any nesting depth. */
 	private static Set<String> allFieldNames(JsonNode node) {
 		Set<String> names = new TreeSet<>();

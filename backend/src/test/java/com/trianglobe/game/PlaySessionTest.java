@@ -142,12 +142,40 @@ class PlaySessionTest {
 	}
 
 	@Test
+	void theHitThatFindsTheLastTargetReportsTheLeftoverGuesses() {
+		// spec 002 Q1: leftover budget is kept and reported, also on the
+		// finishing hit — "finished" is a separate fact, not "0 remaining"
+		PlaySession session = newSession();
+		for (int i = 0; i < 4; i++) {
+			session.submitGuess(TARGETS.get(i).location());
+		}
+
+		GuessResult.Hit last = assertInstanceOf(GuessResult.Hit.class, session.submitGuess(CASABLANCA.location()));
+
+		assertTrue(session.isCompleted());
+		assertEquals(3, last.guessesRemaining());
+		assertEquals(3, session.guessesRemaining());
+	}
+
+	@Test
+	void spendingTheBudgetLeavesNothingRemaining() {
+		PlaySession session = newSession();
+		GuessResult result = null;
+		for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
+			result = session.submitGuess(MARSEILLE);
+		}
+
+		assertEquals(0, assertInstanceOf(GuessResult.Miss.class, result).guessesRemaining());
+		assertEquals(0, session.guessesRemaining());
+	}
+
+	@Test
 	void completedSessionRejectsFurtherGuesses() {
 		PlaySession session = newSession();
 		findAllTargets(session);
 
 		// the aggregate refuses — no service outside it gets to decide this
-		assertThrows(IllegalStateException.class, () -> session.submitGuess(MARSEILLE));
+		assertThrows(SessionFinishedException.class, () -> session.submitGuess(MARSEILLE));
 	}
 
 	@Test
@@ -157,7 +185,7 @@ class PlaySessionTest {
 			session.submitGuess(MARSEILLE);
 		}
 
-		assertThrows(IllegalStateException.class, () -> session.submitGuess(PARIS.location()));
+		assertThrows(SessionFinishedException.class, () -> session.submitGuess(PARIS.location()));
 	}
 
 	// --- scoring (SPEC §2: 100 per target, 25 per unused guess, max 575) ---
@@ -169,7 +197,7 @@ class PlaySessionTest {
 
 		// mirrors play_session's session_score_iff_completed constraint:
 		// a score exists exactly when the session is finished, never before
-		assertThrows(IllegalStateException.class, session::score);
+		assertThrows(SessionNotFinishedException.class, session::score);
 	}
 
 	@Test

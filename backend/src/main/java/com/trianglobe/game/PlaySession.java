@@ -76,12 +76,13 @@ public class PlaySession {
 	}
 
 	/**
-	 * Guesses the player can still make. Zero once the session is completed,
-	 * even if budget is left over — leftover budget counts towards the score
-	 * but can no longer be played (spec 001 AC 11).
+	 * Budget not yet spent. A session finished by finding every target keeps
+	 * its leftover guesses here (spec 002 Q1): they count towards the score,
+	 * and whether more guesses are accepted is isCompleted()'s answer, not
+	 * this number's.
 	 */
 	public int guessesRemaining() {
-		return isCompleted() ? 0 : GUESS_BUDGET - guesses.size();
+		return GUESS_BUDGET - guesses.size();
 	}
 
 	/**
@@ -104,9 +105,7 @@ public class PlaySession {
 	 */
 	public Score score() {
 		if (!isCompleted()) {
-			throw new IllegalStateException(
-					"score is final only once the session is completed; "
-							+ guesses.size() + " of " + GUESS_BUDGET + " guesses used");
+			throw new SessionNotFinishedException(guesses.size());
 		}
 		Score foundTargets = Score.FOUND_TARGET.times(foundTargetIds().size());
 		Score unusedGuesses = Score.UNUSED_GUESS_BONUS.times(GUESS_BUDGET - guesses.size());
@@ -118,7 +117,7 @@ public class PlaySession {
 		// anything else: no caller can spend a ninth guess or play on after
 		// the last target fell.
 		if (isCompleted()) {
-			throw new IllegalStateException("session is completed; no further guesses accepted");
+			throw new SessionFinishedException();
 		}
 
 		List<Target> unfound = unfoundTargets();
@@ -132,7 +131,7 @@ public class PlaySession {
 		if (struck.isPresent()) {
 			Target target = struck.get();
 			guesses.add(new Guess(guesses.size() + 1, point, target.id(), null));
-			return new GuessResult.Hit(target, Score.FOUND_TARGET, GUESS_BUDGET - guesses.size());
+			return new GuessResult.Hit(target, Score.FOUND_TARGET, guessesRemaining());
 		}
 
 		// orElseThrow documents an invariant rather than handling a case: an
@@ -143,7 +142,7 @@ public class PlaySession {
 				.orElseThrow();
 
 		guesses.add(new Guess(guesses.size() + 1, point, null, toClosestUnfound));
-		return new GuessResult.Miss(toClosestUnfound, GUESS_BUDGET - guesses.size());
+		return new GuessResult.Miss(toClosestUnfound, guessesRemaining());
 	}
 
 	/**
