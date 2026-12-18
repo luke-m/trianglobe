@@ -143,4 +143,4 @@ the demo that makes reviewers keep reading (SPEC §10).
   (Blue Marble 4096×2048) and finer borders (1:50m) — AC 12a amended. A quick way to
   replay while testing: dev-only "New player" link (AC 14a), no DB script. The miss
   distance ring makes the answer too easy to triangulate geometrically — kept in 004 as
-  specified, redesign parked in its own issue.
+  specified, redesign parked in issue #11.
