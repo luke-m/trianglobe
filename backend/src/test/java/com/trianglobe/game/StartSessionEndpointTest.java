@@ -9,17 +9,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.trianglobe.MutableClock;
 import com.trianglobe.PostgresIntegrationTest;
+import com.trianglobe.TestClockConfig;
 import com.trianglobe.TestPuzzles;
 
 import tools.jackson.databind.JsonNode;
@@ -34,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Spec 001 over real HTTP and real Postgres: one test per acceptance criterion. */
 @AutoConfigureMockMvc
-@Import(StartSessionEndpointTest.FixedClock.class)
+@Import(TestClockConfig.class)
 class StartSessionEndpointTest extends PostgresIntegrationTest {
 
 	/** 12:00 Berlin on the test day: far from any day boundary. */
@@ -45,15 +43,6 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 	private static final Set<String> ALLOWED_FIELDS = Set.of(
 			"sessionId", "questionText", "guessBudget", "guessesRemaining",
 			"targetCount", "bullseyeRadiusKm", "completed");
-
-	@TestConfiguration
-	static class FixedClock {
-		@Bean
-		@Primary
-		MutableClock testClock() {
-			return new MutableClock();
-		}
-	}
 
 	@Autowired
 	private MockMvc mvc;
