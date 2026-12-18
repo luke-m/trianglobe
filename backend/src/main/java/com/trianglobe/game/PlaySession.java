@@ -163,11 +163,11 @@ public class PlaySession {
 
 		List<Target> unfound = unfoundTargets();
 
-		// Lowest rank wins when two targets share one bullseye: the list is
-		// rank-ordered and findFirst keeps that order.
+		// SPEC §2: when a tap lies inside several bullseyes, the closest
+		// target is found — decided here, never by the order targets arrive in.
 		Optional<Target> struck = unfound.stream()
 				.filter(target -> bullseyeRadius.contains(point.distanceTo(target.location())))
-				.findFirst();
+				.min(Comparator.comparing((Target target) -> point.distanceTo(target.location())));
 
 		if (struck.isPresent()) {
 			Target target = struck.get();

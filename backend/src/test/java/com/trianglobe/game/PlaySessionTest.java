@@ -103,6 +103,33 @@ class PlaySessionTest {
 		assertInstanceOf(GuessResult.Hit.class, result);
 	}
 
+	// --- overlapping bullseyes (SPEC §2: the closest target is found) ---
+
+	// two targets ~40 km apart on one parallel, so 50 km bullseyes overlap
+	private static final Target WEST = new Target(11L, "West", new GeoPoint(48.8566, 2.3522), 1);
+	private static final Target EAST = new Target(12L, "East", new GeoPoint(48.8566, 2.9000), 2);
+
+	@Test
+	void tapInsideTwoBullseyesFindsTheCloserTargetEvenWithTheHigherRank() {
+		PlaySession session = new PlaySession(List.of(WEST, EAST), BullseyeRadius.DEFAULT);
+
+		// ~15 km from East (rank 2), ~25 km from West (rank 1)
+		GuessResult result = session.submitGuess(new GeoPoint(48.8566, 2.7000));
+
+		assertEquals(EAST, assertInstanceOf(GuessResult.Hit.class, result).target());
+		assertFalse(session.isCompleted()); // West is still unfound
+	}
+
+	@Test
+	void tapInsideTwoBullseyesFindsTheCloserTargetWhateverTheTargetOrder() {
+		PlaySession session = new PlaySession(List.of(EAST, WEST), BullseyeRadius.DEFAULT);
+
+		// ~7 km from West, ~33 km from East; West listed second
+		GuessResult result = session.submitGuess(new GeoPoint(48.8566, 2.4500));
+
+		assertEquals(WEST, assertInstanceOf(GuessResult.Hit.class, result).target());
+	}
+
 	// --- completion (SPEC §2: the session ends on all-found or budget spent) ---
 
 	@Test

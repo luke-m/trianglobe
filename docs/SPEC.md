@@ -29,7 +29,7 @@ is the point.
 - One puzzle per day; day boundary is midnight **Europe/Berlin**. One attempt per player per puzzle.
 - Question defines **5 ranked targets** (v1: cities only; data model uses generic named points for later expansion to countries, rivers, landmarks).
 - **8 guesses** for 5 targets (golf-style). Session ends when all targets are found or guesses run out.
-- **Hit:** tap within bullseye radius (default 50 km, tunable per puzzle) of an unfound target → instant confirmation + name + rank reveal.
+- **Hit:** tap within bullseye radius (default 50 km, tunable per puzzle) of an unfound target → instant confirmation + name + rank reveal. If the tap lies inside the bullseye of several unfound targets, the **closest** one is found (rank plays no part); the others stay unfound.
 - **Miss:** guess consumed; feedback = great-circle distance to the closest **unfound** target. No direction, no identity.
 - **End reveal:** all targets shown on the globe with the player's taps, per-target results, total score, and a Wordle-style emoji share text.
 - **Scoring v1 (tunable constants, refine via playtesting):** found target = 100 pts; unused guess = +25 pts; unfound target = 0. Max 575.
