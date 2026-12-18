@@ -91,13 +91,20 @@ the demo that makes reviewers keep reading (SPEC §10).
 
 ### Globe usability
 
-12a. **Globe look:** a satellite-style earth texture with country borders drawn from a
-    GeoJSON file shipped with the frontend; all UI text in English (Q4, Q6).
+12a. **Globe look:** a high-resolution satellite earth texture with country borders at
+    Natural Earth 1:50m detail, shipped with the frontend; all UI text in English (Q4, Q6).
 
 13. **Tap vs. drag:** dragging to rotate the globe does not send a guess; only a click/tap
     without movement does.
 14. **Mobile:** the play flow works on a 375 px wide touch screen (globe fills the width,
     counters and question stay readable). Checked by hand, not by automated tests.
+
+### Testing aid
+
+14a. **New player in dev:** when the frontend runs as the dev server (`npm run dev`), a
+    "New player" link forgets the device id and reloads, so the same browser starts
+    today's puzzle again as a new player. The production build has no such link.
+    Nothing is deleted on the server.
 
 ### Quality
 
@@ -132,3 +139,8 @@ the demo that makes reviewers keep reading (SPEC §10).
 - **Q6 Language:** English only; i18n stays parked.
 - **Q7 Lost device id:** accepted for M2 — a cleared `localStorage` is a new player; M3's
   JWT work owns identity.
+- **Review after the manual check (2026-12-18, Lukas):** higher-resolution texture
+  (Blue Marble 4096×2048) and finer borders (1:50m) — AC 12a amended. A quick way to
+  replay while testing: dev-only "New player" link (AC 14a), no DB script. The miss
+  distance ring makes the answer too easy to triangulate geometrically — kept in 004 as
+  specified, redesign parked in its own issue.

@@ -27,9 +27,16 @@ hand in the browser preview.
 | `game/Globe.tsx` | the `react-globe.gl` component: texture, country borders, tap markers with labels, rings; reports taps as `{lat, lng}` | The only WebGL code; replaced by a stub in tests |
 | `game/GamePanel.tsx` | question, found counter, guesses left, waiting/error/no-puzzle/finished messages, retry button | Plain React, fully testable in jsdom |
 | `app/page.tsx` | renders `GamePanel` + dynamically imported `Globe` | Entry point |
-| `public/globe/` | earth texture (NASA Blue Marble, public domain) and country borders (Natural Earth 1:110m admin-0 GeoJSON, public domain) | Shipped with the app, no hotlinking of third-party URLs |
+| `public/globe/` | earth texture (NASA Blue Marble 4096×2048, public domain) and country borders (Natural Earth 1:50m as TopoJSON from `world-atlas`, public domain) | Shipped with the app, no hotlinking of third-party URLs |
+| `game/NewPlayerLink.tsx` | dev-only link: forget the device id, reload (AC 14a) | Testing aid; rendered only when `NODE_ENV === 'development'` |
 
 ## Key decisions
+
+0. **Amended 2026-12-18 after the manual check:** two more dependencies, approved by
+   Lukas. `world-atlas` (dev only — the 1:50m border file is copied from it into
+   `public/globe/`) and `topojson-client` (runtime, ~67 KB unpacked), which turns the
+   compact TopoJSON into the GeoJSON the globe draws. The 1:50m GeoJSON straight from
+   Natural Earth would be ~4–5 MB; as TopoJSON it is a fraction of that.
 
 1. **One new dependency: `react-globe.gl`** (pulls in `globe.gl` and `three`). Named in
    SPEC §4/§9, so already justified. No state library, no data-fetching library: one

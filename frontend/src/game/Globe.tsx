@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ReactGlobe from 'react-globe.gl'
+import { bordersFromTopology } from './borders'
 import { circle } from './circle'
 import { hitLabel, type GlobeProps } from './globeProps'
 import type { Tap } from './types'
@@ -121,9 +122,9 @@ function useCountries() {
   const [countries, setCountries] = useState<object[]>([])
   useEffect(() => {
     let cancelled = false
-    fetch('/globe/countries.json')
-      .then((r) => (r.ok ? r.json() : { features: [] }))
-      .then((geo: { features: object[] }) => { if (!cancelled) setCountries(geo.features) })
+    fetch('/globe/countries-50m.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((topology: unknown) => { if (!cancelled) setCountries(bordersFromTopology(topology)) })
       .catch(() => {}) // borders are decoration; the game works without them
     return () => { cancelled = true }
   }, [])
