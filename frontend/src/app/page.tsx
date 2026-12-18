@@ -1,4 +1,5 @@
 import { Game } from '../game/Game'
+import { NewPlayerLink } from '../game/NewPlayerLink'
 
 export default function HomePage() {
   return (
@@ -8,6 +9,7 @@ export default function HomePage() {
         <p className="text-sm text-slate-400">Find the five. Solve the sphere.</p>
       </header>
       <Game />
+      <NewPlayerLink />
     </main>
   )
 }
