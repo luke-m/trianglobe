@@ -1,16 +1,20 @@
 package com.trianglobe.content;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Makes sure today has a playable puzzle until the admin area (M4) exists:
- * locally since 001, in production since 003.
+ * Makes sure today and tomorrow have a playable puzzle until the admin area
+ * (M4) exists: locally since 001, in production since 003. Tomorrow is created
+ * ahead, so at midnight there is never a moment without a puzzle.
  *
  * <p>Switched by {@code trianglobe.content.sample-puzzle.enabled}, off by
  * default: without the switch this class is never even instantiated.
@@ -21,30 +25,73 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnBooleanProperty("trianglobe.content.sample-puzzle.enabled")
 class SamplePuzzle implements ApplicationRunner {
 
-	private final PuzzleRepository puzzles;
+	static final String QUESTION = "Locate the five largest French-speaking cities";
+	static final String SOURCE_NOTE = "Sample puzzle (city proper populations, approximate)";
+	static final double BULLSEYE_RADIUS_KM = 50.0;
+
+	private record Target(String name, double lat, double lng) {
+	}
+
+	/** Rank order 1..5. */
+	private static final List<Target> TARGETS = List.of(
+			new Target("Kinshasa", -4.4419, 15.2663),
+			new Target("Paris", 48.8566, 2.3522),
+			new Target("Abidjan", 5.3600, -4.0083),
+			new Target("Montreal", 45.5017, -73.5673),
+			new Target("Dakar", 14.7167, -17.4677));
+
+	private final JdbcClient jdbc;
+	private final TransactionTemplate transaction;
 	private final PuzzleDay puzzleDay;
 
-	SamplePuzzle(PuzzleRepository puzzles, PuzzleDay puzzleDay) {
-		this.puzzles = puzzles;
+	SamplePuzzle(JdbcClient jdbc, TransactionTemplate transaction, PuzzleDay puzzleDay) {
+		this.jdbc = jdbc;
+		this.transaction = transaction;
 		this.puzzleDay = puzzleDay;
 	}
 
 	@Override
-	@Transactional
 	public void run(ApplicationArguments args) {
+		ensureTodayAndTomorrow();
+	}
+
+	/** Idempotent: an existing puzzle for a date is never touched, whoever created it. */
+	void ensureTodayAndTomorrow() {
 		LocalDate today = puzzleDay.today();
-		if (puzzles.existsByDate(today)) {
-			return;
+		ensure(today);
+		ensure(today.plusDays(1));
+	}
+
+	/**
+	 * One transaction per day: puzzle and targets appear together or not at
+	 * all. "on conflict do nothing" lets the database decide who creates the
+	 * row: of two simultaneous runs exactly one gets an id back, the other
+	 * nothing, and neither fails (no check-then-act race).
+	 */
+	private void ensure(LocalDate date) {
+		transaction.executeWithoutResult(status -> {
+			Optional<Long> created = jdbc.sql("""
+					insert into puzzle (date, question_text, source_note, as_of_date, bullseye_radius_km, status)
+					values (:date, :question, :sourceNote, :date, :radius, :status)
+					on conflict (date) do nothing
+					returning id""")
+					.param("date", date)
+					.param("question", QUESTION)
+					.param("sourceNote", SOURCE_NOTE)
+					.param("radius", BULLSEYE_RADIUS_KM)
+					.param("status", PuzzleStatus.PUBLISHED.name())
+					.query(Long.class)
+					.optional();
+			created.ifPresent(this::insertTargets);
+		});
+	}
+
+	private void insertTargets(long puzzleId) {
+		for (int rank = 1; rank <= TARGETS.size(); rank++) {
+			Target target = TARGETS.get(rank - 1);
+			jdbc.sql("insert into target (puzzle_id, name, lat, lng, rank) values (?, ?, ?, ?, ?)")
+					.params(puzzleId, target.name(), target.lat(), target.lng(), rank)
+					.update();
 		}
-		PuzzleEntity puzzle = new PuzzleEntity(today,
-				"Locate the five largest French-speaking cities",
-				"Sample puzzle (city proper populations, approximate)",
-				today, 50.0, PuzzleStatus.PUBLISHED);
-		puzzle.addTarget("Kinshasa", -4.4419, 15.2663, 1);
-		puzzle.addTarget("Paris", 48.8566, 2.3522, 2);
-		puzzle.addTarget("Abidjan", 5.3600, -4.0083, 3);
-		puzzle.addTarget("Montreal", 45.5017, -73.5673, 4);
-		puzzle.addTarget("Dakar", 14.7167, -17.4677, 5);
-		puzzles.save(puzzle);
 	}
 }

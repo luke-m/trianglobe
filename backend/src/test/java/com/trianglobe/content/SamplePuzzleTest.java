@@ -1,6 +1,12 @@
 package com.trianglobe.content;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -10,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
 import com.trianglobe.PostgresIntegrationTest;
+import com.trianglobe.TestPuzzles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -70,6 +77,74 @@ class SamplePuzzleTest {
 		private PuzzleDay puzzleDay;
 
 		record TargetRow(String name, double lat, double lng, int rank) {
+		}
+
+		private long puzzles() {
+			return jdbc.sql("select count(*) from puzzle").query(Long.class).single();
+		}
+
+		private long targets() {
+			return jdbc.sql("select count(*) from target").query(Long.class).single();
+		}
+
+		private String statusOn(LocalDate date) {
+			return jdbc.sql("select status from puzzle where date = ?").param(date).query(String.class).single();
+		}
+
+		@Test
+		void startupCreatesPublishedPuzzlesForTodayAndTomorrow() throws Exception {
+			seeder.run(null);
+
+			assertEquals(2, puzzles());
+			assertEquals(10, targets());
+			assertEquals("PUBLISHED", statusOn(puzzleDay.today()));
+			assertEquals("PUBLISHED", statusOn(puzzleDay.today().plusDays(1)));
+		}
+
+		@Test
+		void anExistingPuzzleIsLeftAloneAndOnlyTheMissingDayIsAdded() {
+			TestPuzzles.insert(jdbc, puzzleDay.today(), "DRAFT", "Somebody else's question");
+
+			seeder.ensureTodayAndTomorrow();
+
+			assertEquals(2, puzzles());
+			assertEquals("DRAFT", statusOn(puzzleDay.today()));
+			assertEquals("Somebody else's question", jdbc.sql("select question_text from puzzle where date = ?")
+					.param(puzzleDay.today()).query(String.class).single());
+			assertEquals(5, jdbc.sql("select count(*) from target t join puzzle p on p.id = t.puzzle_id where p.date = ?")
+					.param(puzzleDay.today()).query(Long.class).single());
+		}
+
+		@Test
+		void runningTwiceStillMeansOnePuzzlePerDay() {
+			seeder.ensureTodayAndTomorrow();
+			seeder.ensureTodayAndTomorrow();
+
+			assertEquals(2, puzzles());
+			assertEquals(10, targets());
+		}
+
+		@Test
+		void twoRunsAtTheSameMomentStillMeanOnePuzzlePerDay() throws Exception {
+			CountDownLatch start = new CountDownLatch(1);
+			ExecutorService pool = Executors.newFixedThreadPool(2);
+			try {
+				Callable<Void> run = () -> {
+					start.await();
+					seeder.ensureTodayAndTomorrow();
+					return null;
+				};
+				List<Future<Void>> runs = List.of(pool.submit(run), pool.submit(run));
+				start.countDown();
+				for (Future<Void> each : runs) {
+					each.get(); // rethrows if a run failed, e.g. on a unique violation
+				}
+			} finally {
+				pool.shutdownNow();
+			}
+
+			assertEquals(2, puzzles());
+			assertEquals(10, targets());
 		}
 
 		@Test
