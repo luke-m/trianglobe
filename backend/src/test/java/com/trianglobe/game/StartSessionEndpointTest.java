@@ -25,6 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,7 +43,11 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 	/** The only fields a client may see. Anything else is a potential leak. */
 	private static final Set<String> ALLOWED_FIELDS = Set.of(
 			"sessionId", "questionText", "guessBudget", "guessesRemaining",
-			"targetCount", "bullseyeRadiusKm", "completed");
+			"targetCount", "bullseyeRadiusKm", "completed", "guesses");
+
+	/** Fields of one earlier guess in the history (spec 002 AC 16). */
+	private static final Set<String> HISTORY_FIELDS = Set.of(
+			"seq", "lat", "lng", "result", "targetName", "rank", "distanceKm");
 
 	@Autowired
 	private MockMvc mvc;
@@ -209,7 +214,10 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 				.andExpect(jsonPath("$.guessesRemaining").value(0))
 				.andReturn().getResponse().getContentAsString();
 
-		assertEquals(new TreeSet<>(ALLOWED_FIELDS), allFieldNames(json.readTree(body)));
+		Set<String> allowed = new TreeSet<>(ALLOWED_FIELDS);
+		allowed.addAll(HISTORY_FIELDS);
+		Set<String> actual = allFieldNames(json.readTree(body));
+		assertTrue(allowed.containsAll(actual), "unexpected fields: " + actual);
 	}
 
 	// AC 11 as amended by spec 002 Q1: leftover guesses are reported
@@ -231,6 +239,78 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.completed").value(true))
 				.andExpect(jsonPath("$.guessesRemaining").value(3));
+	}
+
+	// --- spec 002 AC 16: earlier guesses come back for a redraw ------------
+
+	private void guess(UUID device, long sessionId, double lat, double lng) throws Exception {
+		mvc.perform(post("/api/sessions/" + sessionId + "/guesses")
+						.header("X-Device-Id", device.toString())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"lat\": " + lat + ", \"lng\": " + lng + "}"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void aFreshSessionHasAnEmptyHistory() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+
+		start(UUID.randomUUID()).andExpect(jsonPath("$.guesses").isEmpty());
+	}
+
+	@Test
+	void resumingReturnsEveryEarlierGuessInOrderWithItsOutcome() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+		UUID device = UUID.randomUUID();
+		long sessionId = json.readTree(start(device).andReturn().getResponse().getContentAsString())
+				.get("sessionId").asLong();
+		TestPuzzles.FixtureTarget kinshasa = TestPuzzles.TARGETS.get(1);
+		guess(device, sessionId, -60, -150);
+		guess(device, sessionId, kinshasa.lat(), kinshasa.lng());
+		guess(device, sessionId, -60, -150);
+
+		String body = start(device)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.guessesRemaining").value(5))
+				.andExpect(jsonPath("$.guesses.length()").value(3))
+				.andExpect(jsonPath("$.guesses[0].seq").value(1))
+				.andExpect(jsonPath("$.guesses[0].lat").value(-60.0))
+				.andExpect(jsonPath("$.guesses[0].lng").value(-150.0))
+				.andExpect(jsonPath("$.guesses[0].result").value("MISS"))
+				.andExpect(jsonPath("$.guesses[0].distanceKm").isNumber())
+				.andExpect(jsonPath("$.guesses[0].targetName").doesNotExist())
+				.andExpect(jsonPath("$.guesses[1].seq").value(2))
+				.andExpect(jsonPath("$.guesses[1].result").value("HIT"))
+				.andExpect(jsonPath("$.guesses[1].targetName").value("Kinshasa"))
+				.andExpect(jsonPath("$.guesses[1].rank").value(2))
+				.andExpect(jsonPath("$.guesses[1].distanceKm").doesNotExist())
+				.andExpect(jsonPath("$.guesses[2].seq").value(3))
+				.andReturn().getResponse().getContentAsString();
+
+		Set<String> allowed = new TreeSet<>(ALLOWED_FIELDS);
+		allowed.addAll(HISTORY_FIELDS);
+		assertEquals(allowed, allFieldNames(json.readTree(body)),
+				"a new field in the history needs a spec change");
+	}
+
+	// spec 002 AC 16 + AC 3: the history names found targets only
+	@Test
+	void theHistoryRevealsNothingAboutUnfoundTargets() throws Exception {
+		TestPuzzles.insert(jdbc, TODAY, "PUBLISHED");
+		UUID device = UUID.randomUUID();
+		long sessionId = json.readTree(start(device).andReturn().getResponse().getContentAsString())
+				.get("sessionId").asLong();
+		TestPuzzles.FixtureTarget paris = TestPuzzles.TARGETS.getFirst();
+		guess(device, sessionId, paris.lat(), paris.lng());
+		guess(device, sessionId, -60, -150);
+
+		String body = start(device).andReturn().getResponse().getContentAsString();
+
+		for (TestPuzzles.FixtureTarget unfound : TestPuzzles.TARGETS.subList(1, 5)) {
+			assertFalse(body.contains(unfound.name()), "leaks " + unfound.name());
+			assertFalse(body.contains(Double.toString(unfound.lat())), "leaks latitude of " + unfound.name());
+			assertFalse(body.contains(Double.toString(unfound.lng())), "leaks longitude of " + unfound.name());
+		}
 	}
 
 	/** Every property name in the document, at any nesting depth. */

@@ -1,11 +1,15 @@
 package com.trianglobe.game;
 
+import java.util.List;
+
 /**
  * What a client learns when it starts or resumes today's session.
  *
- * <p>SERVER-AUTHORITATIVE: this type has no field that could carry a target
- * name, rank, id or coordinate — by construction, not by filtering. Adding a
- * field here is a spec change; the leak test pins the exact field set.
+ * <p>SERVER-AUTHORITATIVE: no field carries data about an unfound target —
+ * by construction, not by filtering. The only target data at all is in
+ * guesses (spec 002 AC 16, for redrawing after a reload): the name and rank
+ * of targets this player already found, nothing else (PlayedGuessResponse).
+ * Adding a field here is a spec change; the leak test pins the exact field set.
  */
 record StartSessionResponse(
 		long sessionId,
@@ -14,7 +18,8 @@ record StartSessionResponse(
 		int guessesRemaining,
 		int targetCount,
 		double bullseyeRadiusKm,
-		boolean completed) {
+		boolean completed,
+		List<PlayedGuessResponse> guesses) {
 
 	static StartSessionResponse from(StartSessionService.Started started) {
 		return new StartSessionResponse(
@@ -24,6 +29,7 @@ record StartSessionResponse(
 				started.session().guessesRemaining(),
 				started.puzzle().targets().size(),
 				started.puzzle().bullseyeRadiusKm(),
-				started.session().isCompleted());
+				started.session().isCompleted(),
+				started.session().history().stream().map(PlayedGuessResponse::from).toList());
 	}
 }
