@@ -1,6 +1,6 @@
 # 003 — Production database
 
-**Status:** approved 2026-12-18 · **Milestone:** M1 · **Owner:** Lukas
+**Status:** implemented 2026-12-18 · **Milestone:** M1 · **Owner:** Lukas
 
 ## What
 
@@ -130,4 +130,4 @@ demonstrable" (SPEC §9). Today it is playable locally only.
 
 ## Acceptance sign-off
 
-*(Lukas, after AC 17: date, result.)*
+Everything works as expected. I skipped the optional 7th step.

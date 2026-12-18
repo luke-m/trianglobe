@@ -1,6 +1,6 @@
 # 003 — Production database: plan
 
-**Status:** approved 2026-12-18 · Spec: [spec.md](spec.md) (approved 2026-12-18)
+**Status:** implemented 2026-12-18 · Spec: [spec.md](spec.md) (approved 2026-12-18)
 
 ## Approach in one paragraph
 

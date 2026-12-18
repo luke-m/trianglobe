@@ -165,3 +165,51 @@ then GitHub branch protection on `main`, with `CLAUDE.md` text rules as the soft
   effect. The ask prompt was confirmed to fire in auto mode on the real push.
 - **CI skips docs-only commits** (`paths-ignore`), Lukas's suggestion; this entry's commit
   is the first test of it.
+
+## 003 — Production database (2026-12-18)
+
+Postgres as a container on the EC2 instance (ADR-002), sample puzzle in production, live
+site playable end to end. Lukas ran `terraform apply` and the manual smoke test himself.
+
+- **ADR-002 was "decided" for four months but never written.** It was agreed in M1
+  planning (2026-08) and lived only in memory notes. Recorded now, together with the
+  options that were rejected.
+- **The agent over-built at first.** It presented a separate EBS volume as required
+  ("every deploy wipes the data"). Lukas asked whether it was needed at all: there is no
+  data worth keeping. Right: the volume is parked, due before M3, and the data loss on
+  deploy is documented as a known limitation.
+- **Lukas's "data as code" idea shaped the seed.** Refined together: a seeder in code, not
+  a Flyway migration (puzzles are date-bound; migrations run once and land in test
+  databases). Thinking it through turned up a gap in the 001 seeder: it ran only at
+  startup, so a server running past midnight would have had no puzzle. Fixed by seeding
+  today **and** tomorrow, plus a daily `@Scheduled` top-up.
+- **"Cron jobs feel like overhead."** Lukas weighed a cron job against switching off the
+  day boundary. Clarified: `@Scheduled` is a timer thread in the running app, not a
+  process or a machine. The alternative (fall back to the newest puzzle) would have
+  changed the game's read path and needed undoing in M4.
+- **Manual acceptance as an AC was Lukas's idea** (AC 17, user acceptance test): he runs
+  the smoke test himself, and the feature is done only with his sign-off.
+- **Mental model corrected:** Lukas pictured the database creating the password and
+  reporting it to the app. Actually the boot script generates it and hands it to both.
+  His core point held: it never leaves the instance, so no Parameter Store is needed.
+- **The smoke guide nearly shipped two bad checks.** `grep -ci password` on the boot log
+  would have failed, because `docker login` prints a warning containing "password". And
+  "cat app.env" for debugging would have printed the secret. Both were caught in
+  self-review before handover. The guide also used `curl -i`, which does not combine with
+  `jq`: Lukas found the raw JSON hard to read.
+- **Jargon in the report:** "prod-like start" was unclear to Lukas and needed a follow-up
+  explanation (same image, no profile, env file only, empty database). Lesson: say what
+  was simulated and why, not just the label.
+- **Someone else's running stack:** a local Compose stack the agent had not started was
+  already running. The agent ran its checks in a separate Compose project on other ports
+  instead of recreating it. Leftover test volumes wait for Lukas's yes to delete.
+- **Not verified live:** Lukas skipped the optional step 7 (looking inside the instance).
+  "No host port", "password only in root-only files" and "no OOM kill" were verified
+  only by running the boot script locally, not on the real instance. Also, unlike 002,
+  no mutation check: the race test went green straight away and was never seen failing
+  against a check-then-act version.
+- **Session hygiene:** this session first nested under the guardrails session. Lukas
+  objected to ever-deeper nesting, so it was moved to top level. New features start as
+  top-level sessions.
+- **`terraform plan` failed** on an expired `aws login` session, not on the code.
+  Re-login fixed it.
