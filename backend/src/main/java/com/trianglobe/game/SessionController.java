@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,10 +29,12 @@ class SessionController {
 
 	private final StartSessionService startSession;
 	private final GuessService guesses;
+	private final ResultService results;
 
-	SessionController(StartSessionService startSession, GuessService guesses) {
+	SessionController(StartSessionService startSession, GuessService guesses, ResultService results) {
 		this.startSession = startSession;
 		this.guesses = guesses;
+		this.results = results;
 	}
 
 	/**
@@ -81,6 +84,27 @@ class SessionController {
 		return GuessResponse.from(guesses.guess(deviceId, sessionId, request.toPoint()));
 	}
 
+	/**
+	 * The full reveal of a finished session (spec 002 AC 13–15): all targets,
+	 * all guesses, the score breakdown. 409 while the session is running.
+	 */
+	@Operation(summary = "Get the end result of your own finished session")
+	@ApiResponse(responseCode = "200", description = "All targets, all guesses and the score breakdown",
+			content = @Content(mediaType = "application/json", schema = @Schema(implementation = ResultResponse.class)))
+	@ApiResponse(responseCode = "400", description = "Device id or session id missing or invalid",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "No such session for this player",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "The session is not finished yet",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@GetMapping("/api/sessions/{sessionId}/result")
+	ResultResponse result(
+			@Parameter(description = "Anonymous player identity (M1), a UUID the client generates once")
+			@RequestHeader(DEVICE_ID_HEADER) UUID deviceId,
+			@PathVariable long sessionId) {
+		return ResultResponse.from(results.result(deviceId, sessionId));
+	}
+
 	@ExceptionHandler(SessionNotFoundException.class)
 	ProblemDetail sessionNotFound() {
 		// fixed text: nothing in the body may differ between "someone else's"
@@ -95,6 +119,14 @@ class SessionController {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"This session is finished; it accepts no further guesses.");
 		problem.setTitle("Session finished");
+		return problem;
+	}
+
+	@ExceptionHandler(SessionNotFinishedException.class)
+	ProblemDetail sessionNotFinished() {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"The result is available once the session is finished.");
+		problem.setTitle("Session not finished");
 		return problem;
 	}
 
