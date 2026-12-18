@@ -60,7 +60,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
-          globeImageUrl="/globe/earth-day.jpg"
+          globeImageUrl="/globe/earth-blue-marble.jpg"
           atmosphereColor="#93c5fd"
           polygonsData={countries}
           polygonCapColor={() => 'rgba(0,0,0,0)'}
