@@ -131,3 +131,6 @@ demonstrable" (SPEC §9). Today it is playable locally only.
 ## Acceptance sign-off
 
 Everything works as expected. I skipped the optional 7th step.
+
+*Addendum (2026-12-18, recorded by Claude on Lukas's report):* step 7 done afterwards as
+well: two containers, password not in the boot log, memory use checked. All as expected.

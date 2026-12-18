@@ -203,10 +203,10 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
 - **Someone else's running stack:** a local Compose stack the agent had not started was
   already running. The agent ran its checks in a separate Compose project on other ports
   instead of recreating it. Leftover test volumes wait for Lukas's yes to delete.
-- **Not verified live:** Lukas skipped the optional step 7 (looking inside the instance).
-  "No host port", "password only in root-only files" and "no OOM kill" were verified
-  only by running the boot script locally, not on the real instance. Also, unlike 002,
-  no mutation check: the race test went green straight away and was never seen failing
+- **Verified live after all:** Lukas first skipped the optional step 7 (looking inside the
+  instance), then ran it anyway: two containers, no host port for Postgres, the password
+  not in the boot log, memory use and swap as expected. Still a gap: unlike 002, no
+  mutation check. The race test went green straight away and was never seen failing
   against a check-then-act version.
 - **Session hygiene:** this session first nested under the guardrails session. Lukas
   objected to ever-deeper nesting, so it was moved to top level. New features start as
