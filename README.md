@@ -29,8 +29,12 @@ cd frontend && npm install && npm run dev
 # Full stack in the production image, with the dev sample puzzle (http://localhost:8080)
 docker compose up --build
 
-# Start (or resume) today's session
-curl -i -X POST localhost:8080/api/sessions -H "X-Device-Id: $(uuidgen)"
+# Play a round: start (or resume) today's session, guess, and get the result
+DEVICE=$(uuidgen)
+curl -i -X POST localhost:8080/api/sessions -H "X-Device-Id: $DEVICE"
+curl -i -X POST localhost:8080/api/sessions/<sessionId>/guesses -H "X-Device-Id: $DEVICE" \
+  -H 'Content-Type: application/json' -d '{"lat": 48.85, "lng": 2.35}'
+curl -i localhost:8080/api/sessions/<sessionId>/result -H "X-Device-Id: $DEVICE"  # once finished
 ```
 
 Tests: `./mvnw verify` (backend) · `npm test` (frontend)

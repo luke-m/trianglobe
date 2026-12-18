@@ -1,6 +1,6 @@
 # 002 — Guessing and the end result: Tasks
 
-**Status:** approved 2026-12-18 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
+**Status:** implemented 2026-12-18 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
 Each task starts with its failing tests, ends green, and is committed on its own
 (conventional commit). ⚠ marks the tasks containing a "needs human review" area.

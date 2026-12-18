@@ -1,6 +1,6 @@
 # 002 — Guessing and the end result
 
-**Status:** clarified 2026-12-16 · **Milestone:** M1 · **Owner:** Lukas
+**Status:** implemented 2026-12-18 · **Milestone:** M1 · **Owner:** Lukas
 
 ## What
 

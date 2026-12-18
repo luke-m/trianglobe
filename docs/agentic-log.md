@@ -79,3 +79,58 @@ against the Docker Compose stack.
   session creation) belongs in the M3 spec.
 - **Report UI mismatch:** the agent pointed to a question "in the box"; Lukas didn't see any
   box. Open questions now go into the message text itself.
+
+## 002 — Guessing and the end result (2026-12-18)
+
+**Outcome:** `POST /api/sessions/{id}/guesses`, `GET /api/sessions/{id}/result` and the
+guess history in `POST /api/sessions`, through Specify → Clarify → Plan → Tasks →
+Implement. 62 new backend tests (104 → 166), all gates green locally, a full round played
+by hand against the Docker Compose stack. CI fixed on the way (Docker Hub rate limit).
+
+### Where the agent was wrong
+
+- **Over-engineered recommendation (Q1).** The agent recommended that a finished session
+  always report 0 guesses remaining, for "one single truth". Lukas pointed out this needs
+  an extra special case for no benefit: leftover guesses stay leftover, and "finished" is
+  its own fact derived from the guesses. His version removed code (a special case in
+  `guessesRemaining()`); the agent's would have added one to the hit result, which
+  already reported the leftover budget.
+- **"Needs human review" without anything to review.** The final report named the risky
+  areas and pointed to the plan. Lukas asked what exactly he was supposed to check — the
+  agreed format from 001 (scenarios in plain words, "is a case missing?") had been skipped.
+  Delivered afterwards.
+- **Lernbuch filled with the wrong things.** Asked to record Defense in Depth, the agent
+  also added general web topics (404 vs 403, API design). Lukas: the Lernbuch is about
+  developing with an AI assistant; web topics only when he asked. Restructured.
+- **Small test-side slips, caught by the tests themselves:** a helper that couldn't read
+  NULL columns, and a problem+json whitelist that expected a `type` field Spring omits by
+  default.
+
+### What Lukas corrected or sharpened
+
+- Q1 as above. Q2 (row lock) confirmed after he restated it in his own words.
+- **Plan review: "GET after PUT?"** Lukas asked whether the client should reload the
+  session after each guess, his usual pattern for interactive apps, because of two tabs.
+  Outcome: the guess response already is the post-guess state, computed under the lock;
+  it now also carries `seq`, so a stale tab can detect a gap and reload. Spec changed
+  before code.
+- Parked his idea: unfinished sessions from earlier days stay playable, with a "continue
+  yesterday's puzzle?" hint later.
+- Raised AI safety mid-feature (agent working unattended in auto mode). Outcome: technical
+  guardrails (deny rules, least privilege) as a separate chore, not only text rules.
+
+### Where the spec was unclear or wrong
+
+- The 001 inconsistency (finished = 0 remaining vs. leftover budget) was decided here and
+  001 AC 11 amended.
+- Rate limiting is required by SPEC §7 for the guess endpoint; consciously moved to M3 and
+  recorded as a deviation.
+
+### What worked
+
+- **Mutation check on the row lock:** without `FOR UPDATE` the concurrency tests failed
+  10 of 10 runs with a duplicate seq.
+- **Ownership inside the lock query** (`WHERE id = ? AND player_id = ?`): "foreign" and
+  "missing" cannot be answered differently; a test compares both 404 bodies.
+- **CI 429:** log read first, then a fix without a new secret (Postgres from the AWS public
+  mirror, Ryuk off on the throwaway runner) instead of rerunning.
