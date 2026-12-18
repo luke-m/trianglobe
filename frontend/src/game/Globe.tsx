@@ -123,7 +123,7 @@ function useCountries() {
   const [countries, setCountries] = useState<object[]>([])
   useEffect(() => {
     let cancelled = false
-    fetch('/globe/countries.geojson')
+    fetch('/globe/countries.json')
       .then((r) => (r.ok ? r.json() : { features: [] }))
       .then((geo: { features: object[] }) => { if (!cancelled) setCountries(geo.features) })
       .catch(() => {}) // borders are decoration; the game works without them
