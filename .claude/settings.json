@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(terraform destroy*)",
+      "Bash(terraform * -destroy*)",
+      "Bash(aws *)",
+      "Read(~/.aws/**)",
+      "Read(/infra/*.tfstate*)",
+      "Read(/infra/terraform.tfvars)",
+      "Read(**/.env)",
+      "Bash(git push * +*)",
+      "Bash(gh repo delete*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(git reset --hard*)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(docker volume rm*)",
+      "Bash(docker volume prune*)",
+      "Bash(docker system prune*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose down --volumes*)",
+      "Bash(terraform apply*)",
+      "Bash(terraform state *)",
+      "Bash(terraform import*)",
+      "Bash(psql *)",
+      "Bash(docker compose exec * psql*)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh workflow run*)",
+      "Bash(gh api *)",
+      "Bash(gh repo edit*)"
+    ]
+  }
+}

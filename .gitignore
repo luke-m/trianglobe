@@ -10,3 +10,6 @@ infra/.terraform/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+# Claude Code: personal local overrides
+.claude/settings.local.json

@@ -62,6 +62,15 @@ vocabulary for interviews. Every report states:
   migrations or server-authoritative game logic — name the area and give a one-sentence
   reason why it is risky. Write "none" explicitly when there is none.
 
+## Guardrails
+
+- Actions that need Lukas's explicit yes (push, deploy, Terraform, AWS, deleting data or
+  volumes, force operations, secrets) follow his global `~/.claude/CLAUDE.md`.
+- `.claude/settings.json` is the committed copy of the harness-enforced deny/ask rules for
+  this repo. App deploys run only through CI (GitHub OIDC); `terraform apply` in `infra/`
+  runs only by Lukas.
+- Never work around a denied or asked action — stop and ask instead.
+
 ## Architecture rules
 
 - **Server-authoritative.** Target coordinates, names, and ranks must never appear in any client-facing response until the target is confirmed or the session is finished. Check every new endpoint and DTO against this.
