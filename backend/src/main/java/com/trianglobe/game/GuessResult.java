@@ -8,11 +8,14 @@ package com.trianglobe.game;
  */
 public sealed interface GuessResult {
 
+	/** Number of the guess this result belongs to (1-based, = stored seq). */
+	int seq();
+
 	/** Tap landed inside the bullseye: the target is revealed with its rank. */
-	record Hit(Target target, Score points, int guessesRemaining) implements GuessResult {
+	record Hit(int seq, Target target, Score points, int guessesRemaining) implements GuessResult {
 	}
 
 	/** Tap missed every unfound target. */
-	record Miss(Distance toClosestUnfound, int guessesRemaining) implements GuessResult {
+	record Miss(int seq, Distance toClosestUnfound, int guessesRemaining) implements GuessResult {
 	}
 }

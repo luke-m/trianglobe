@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -104,12 +105,52 @@ public class PlaySession {
 	 * leaves zero unused ones, so the bonus term collapses to zero by itself.
 	 */
 	public Score score() {
+		return scoreBreakdown().total();
+	}
+
+	/** How the final score is made up; finished sessions only, like score(). */
+	public ScoreBreakdown scoreBreakdown() {
 		if (!isCompleted()) {
 			throw new SessionNotFinishedException(guesses.size());
 		}
-		Score foundTargets = Score.FOUND_TARGET.times(foundTargetIds().size());
-		Score unusedGuesses = Score.UNUSED_GUESS_BONUS.times(GUESS_BUDGET - guesses.size());
-		return foundTargets.plus(unusedGuesses);
+		// the budget ending needs no special case: spending every guess
+		// leaves zero unused ones, so the bonus collapses to zero by itself
+		return new ScoreBreakdown(foundTargetIds().size(), guessesRemaining());
+	}
+
+	/**
+	 * Every target, every guess and the score (spec 002 AC 13). SERVER-
+	 * AUTHORITATIVE: this is the only way unfound targets leave the aggregate,
+	 * so the guard sits here, not in a controller (AC 14).
+	 */
+	public Reveal reveal() {
+		if (!isCompleted()) {
+			throw new SessionNotFinishedException(guesses.size());
+		}
+		Map<Long, Integer> foundBy = guesses.stream()
+				.filter(Guess::isHit)
+				.collect(Collectors.toMap(Guess::matchedTargetId, Guess::seq));
+		List<Reveal.RevealedTarget> revealed = targets.stream()
+				.map(target -> new Reveal.RevealedTarget(target, foundBy.get(target.id())))
+				.toList();
+		return new Reveal(revealed, history(), scoreBreakdown());
+	}
+
+	/**
+	 * The guesses so far as the player saw them (spec 002 AC 16). Safe while
+	 * running: a hit names only the target it found, a miss only a distance.
+	 */
+	public List<PlayedGuess> history() {
+		return guesses.stream()
+				.<PlayedGuess>map(guess -> guess.isHit()
+						? new PlayedGuess.Hit(guess.seq(), guess.point(), targetById(guess.matchedTargetId()))
+						: new PlayedGuess.Miss(guess.seq(), guess.point(), guess.distanceToClosestUnfound()))
+				.toList();
+	}
+
+	private Target targetById(long id) {
+		// restore() already rejected hits on foreign targets, so this holds
+		return targets.stream().filter(target -> target.id() == id).findFirst().orElseThrow();
 	}
 
 	public GuessResult submitGuess(GeoPoint point) {
@@ -131,7 +172,7 @@ public class PlaySession {
 		if (struck.isPresent()) {
 			Target target = struck.get();
 			guesses.add(new Guess(guesses.size() + 1, point, target.id(), null));
-			return new GuessResult.Hit(target, Score.FOUND_TARGET, guessesRemaining());
+			return new GuessResult.Hit(guesses.size(), target, Score.FOUND_TARGET, guessesRemaining());
 		}
 
 		// orElseThrow documents an invariant rather than handling a case: an
@@ -142,7 +183,7 @@ public class PlaySession {
 				.orElseThrow();
 
 		guesses.add(new Guess(guesses.size() + 1, point, null, toClosestUnfound));
-		return new GuessResult.Miss(toClosestUnfound, guessesRemaining());
+		return new GuessResult.Miss(guesses.size(), toClosestUnfound, guessesRemaining());
 	}
 
 	/**
