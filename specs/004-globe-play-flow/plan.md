@@ -65,6 +65,12 @@ hand in the browser preview.
    page now calls the API itself. The component and its test stay in the repo, unused,
    until Lukas decides (see open decision).
 
+8. **Amended 2026-12-18 (issue #12, performance):** borders are no longer globe.gl's
+   polygon layer but one `THREE.LineSegments` added to the globe's scene (`three` pinned
+   as a direct dependency at the version globe.gl already ships), and the renderer's
+   pixel ratio is capped at 1.5. Measured in the production build while rotating:
+   ~8,250 → 3 draw calls per frame, 17 → 75 fps.
+
 ## Tests (Vitest, jsdom)
 
 - `playReducer`: every transition, incl. stale/seq gap, failed guess (state unchanged,

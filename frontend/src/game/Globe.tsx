@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactGlobe, { type GlobeMethods } from 'react-globe.gl'
-import { bordersFromTopology } from './borders'
+import type { Feature, Geometry } from 'geojson'
+import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
+import { borderLinePositions, bordersFromTopology } from './borders'
 import { circle } from './circle'
 import { hitLabel, type GlobeProps } from './globeProps'
 import type { Tap } from './types'
@@ -12,8 +14,17 @@ const COLOR = {
   miss: '#fb923c',
   pending: '#e2e8f0',
   distance: 'rgba(251, 146, 60, 0.55)',
-  border: 'rgba(226, 232, 240, 0.55)',
+  border: '#e2e8f0',
 }
+
+/** Border lines sit just above the surface so the texture never hides them. */
+const BORDER_ALTITUDE = 0.002
+const BORDER_OPACITY = 0.55
+/**
+ * Retina screens report 2-3 device pixels per CSS pixel; drawing all of them made
+ * rotating sluggish (issue #12). 1.5 keeps lines and labels sharp enough.
+ */
+const MAX_PIXEL_RATIO = 1.5
 
 /** How long the globe keeps drawing after the last movement or change. */
 const IDLE_BEFORE_PAUSE_MS = 1500
@@ -53,8 +64,11 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
     return all
   }, [guesses, pendingTap, targetCount])
 
+  const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
-  useEffect(() => wake(), [rings, labels, countries, size, wake])
+  useBorders(globe, ready, countries)
+  useCappedPixelRatio(globe, ready)
+  useEffect(() => wake(), [rings, labels, countries, size, ready, wake])
 
   // Taps on a country, a ring or a label count like taps on the globe itself.
   const tap = (coords: { lat: number; lng: number }) => {
@@ -66,20 +80,13 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
       {size.width > 0 && (
         <ReactGlobe
           ref={globe}
-          onGlobeReady={wake}
+          onGlobeReady={() => setReady(true)}
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
           globeImageUrl="/globe/earth-blue-marble.jpg"
           atmosphereColor="#93c5fd"
-          polygonsData={countries}
-          polygonCapColor={() => 'rgba(0,0,0,0)'}
-          polygonSideColor={() => 'rgba(0,0,0,0)'}
-          polygonStrokeColor={() => COLOR.border}
-          polygonAltitude={0.002}
-          polygonsTransitionDuration={0}
           onGlobeClick={tap}
-          onPolygonClick={(_, __, coords) => tap(coords)}
           onPathClick={(_, __, coords) => tap(coords)}
           onLabelClick={(_, __, coords) => tap(coords)}
           pathsData={rings}
@@ -157,6 +164,36 @@ function useRenderOnDemand(
   return wake
 }
 
+/**
+ * All country borders as ONE THREE.LineSegments added to the globe's scene: one draw call
+ * instead of globe.gl's polygon layer, which built several objects per country part
+ * (~8,000 draw calls per frame at 1:50m; issue #12).
+ */
+function useBorders(globe: React.RefObject<GlobeMethods | undefined>, ready: boolean, countries: Feature<Geometry>[]) {
+  useEffect(() => {
+    const instance = globe.current
+    if (!ready || !instance || countries.length === 0) return
+    const positions = borderLinePositions(countries, (lat, lng) => instance.getCoords(lat, lng, BORDER_ALTITUDE))
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const material = new LineBasicMaterial({ color: COLOR.border, transparent: true, opacity: BORDER_OPACITY })
+    const lines = new LineSegments(geometry, material)
+    lines.raycast = () => {} // decoration only: taps must reach the globe underneath
+    instance.scene().add(lines)
+    return () => {
+      instance.scene().remove(lines)
+      geometry.dispose()
+      material.dispose()
+    }
+  }, [globe, ready, countries])
+}
+
+function useCappedPixelRatio(globe: React.RefObject<GlobeMethods | undefined>, ready: boolean) {
+  useEffect(() => {
+    if (ready) globe.current?.renderer().setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
+  }, [globe, ready])
+}
+
 function useSize(ref: React.RefObject<HTMLDivElement | null>) {
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
@@ -179,7 +216,7 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
 }
 
 function useCountries() {
-  const [countries, setCountries] = useState<object[]>([])
+  const [countries, setCountries] = useState<Feature<Geometry>[]>([])
   useEffect(() => {
     let cancelled = false
     fetch('/globe/countries-50m.json')

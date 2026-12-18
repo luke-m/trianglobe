@@ -253,5 +253,12 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   once a second while idle, so listening to it never let the loop pause; and the first
   measurement was skewed by the preview pane's own screenshots. Neither the tests nor the
   manual check had looked at CPU — a performance check belongs in the hand check.
+- **Rotation still felt sluggish to Lukas** next to maptap.gg (which turned out to run
+  its own three.js tile globe, not globe.gl). Measured in the production build before
+  changing anything: 17 fps, ~8,250 draw calls per frame — ten times the agent's own
+  estimate of ~700, because globe.gl builds objects per polygon *part* (1,616 at 1:50m),
+  not per country. All borders as one merged line object plus a pixel-ratio cap: 3 draw
+  calls, 75 fps. The finer borders Lukas asked for had multiplied the cost; nobody had
+  measured frame rate before the push.
 - **Pre-existing, not from 004:** `npm audit` reports 4 advisories in dev tooling
   (vite, vitest, undici); production dependencies have none.
