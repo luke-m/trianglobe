@@ -6,11 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,9 +27,11 @@ class SessionController {
 	static final String DEVICE_ID_HEADER = "X-Device-Id";
 
 	private final StartSessionService startSession;
+	private final GuessService guesses;
 
-	SessionController(StartSessionService startSession) {
+	SessionController(StartSessionService startSession, GuessService guesses) {
 		this.startSession = startSession;
+		this.guesses = guesses;
 	}
 
 	/**
@@ -51,6 +56,46 @@ class SessionController {
 		StartSessionService.Started started = startSession.start(deviceId);
 		HttpStatus status = started.created() ? HttpStatus.CREATED : HttpStatus.OK;
 		return ResponseEntity.status(status).body(StartSessionResponse.from(started));
+	}
+
+	/**
+	 * Submit a tap on the globe (spec 002). 200 with HIT or MISS. Someone
+	 * else's session answers exactly like a missing one (404), so ids can't be
+	 * probed. Invalid input is a 400 problem before anything is touched.
+	 */
+	@Operation(summary = "Submit a guess in your own session")
+	@ApiResponse(responseCode = "200", description = "HIT (target name, rank, points) or MISS (distance in whole km to the closest unfound target)",
+			content = @Content(mediaType = "application/json", schema = @Schema(implementation = GuessResponse.class)))
+	@ApiResponse(responseCode = "400", description = "Device id, session id or coordinates missing or invalid",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "No such session for this player",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "The session is already finished",
+			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+	@PostMapping("/api/sessions/{sessionId}/guesses")
+	GuessResponse guess(
+			@Parameter(description = "Anonymous player identity (M1), a UUID the client generates once")
+			@RequestHeader(DEVICE_ID_HEADER) UUID deviceId,
+			@PathVariable long sessionId,
+			@Valid @RequestBody GuessRequest request) {
+		return GuessResponse.from(guesses.guess(deviceId, sessionId, request.toPoint()));
+	}
+
+	@ExceptionHandler(SessionNotFoundException.class)
+	ProblemDetail sessionNotFound() {
+		// fixed text: nothing in the body may differ between "someone else's"
+		// and "doesn't exist" (spec 002 AC 10)
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such session for this player.");
+		problem.setTitle("Session not found");
+		return problem;
+	}
+
+	@ExceptionHandler(SessionFinishedException.class)
+	ProblemDetail sessionFinished() {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"This session is finished; it accepts no further guesses.");
+		problem.setTitle("Session finished");
+		return problem;
 	}
 
 	@ExceptionHandler(NoPuzzleTodayException.class)
