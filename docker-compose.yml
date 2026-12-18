@@ -31,8 +31,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/trianglobe
       SPRING_DATASOURCE_USERNAME: trianglobe
       SPRING_DATASOURCE_PASSWORD: trianglobe
-      # local only — production starts without a profile, so the sample
-      # puzzle seeder (content.DevSamplePuzzle) never exists there
+      # local only: Swagger UI on, sample puzzle (content.SamplePuzzle) on.
+      # Production runs without a profile and switches the sample puzzle on
+      # by its own property (spec 003).
       SPRING_PROFILES_ACTIVE: dev
     depends_on:
       db:

@@ -4,26 +4,27 @@ import java.time.LocalDate;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * LOCAL DEVELOPMENT ONLY: makes sure today has a playable puzzle, so the game
- * flow can be tried before the admin area exists (spec 001 AC 12).
+ * Makes sure today has a playable puzzle until the admin area (M4) exists:
+ * locally since 001, in production since 003.
  *
- * <p>The @Profile guard is the whole safety story: production starts without
- * a profile, so this class is never even instantiated there. If it ever ran
- * in production it would publish a fake puzzle for real players.
+ * <p>Switched by {@code trianglobe.content.sample-puzzle.enabled}, off by
+ * default: without the switch this class is never even instantiated.
+ * Production and the dev profile switch it on explicitly. Once real content
+ * is authored (M4), production switches it off again.
  */
 @Component
-@Profile("dev")
-class DevSamplePuzzle implements ApplicationRunner {
+@ConditionalOnBooleanProperty("trianglobe.content.sample-puzzle.enabled")
+class SamplePuzzle implements ApplicationRunner {
 
 	private final PuzzleRepository puzzles;
 	private final PuzzleDay puzzleDay;
 
-	DevSamplePuzzle(PuzzleRepository puzzles, PuzzleDay puzzleDay) {
+	SamplePuzzle(PuzzleRepository puzzles, PuzzleDay puzzleDay) {
 		this.puzzles = puzzles;
 		this.puzzleDay = puzzleDay;
 	}
@@ -37,7 +38,7 @@ class DevSamplePuzzle implements ApplicationRunner {
 		}
 		PuzzleEntity puzzle = new PuzzleEntity(today,
 				"Locate the five largest French-speaking cities",
-				"Sample puzzle for local development (city proper populations, approximate)",
+				"Sample puzzle (city proper populations, approximate)",
 				today, 50.0, PuzzleStatus.PUBLISHED);
 		puzzle.addTarget("Kinshasa", -4.4419, 15.2663, 1);
 		puzzle.addTarget("Paris", 48.8566, 2.3522, 2);
