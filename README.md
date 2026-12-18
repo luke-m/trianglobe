@@ -12,14 +12,15 @@ Tap to find them — misses tell you only the distance to the closest unfound ta
 **Stack:** Java 21 · Spring Boot · PostgreSQL · React + TypeScript + Vite + Tailwind ·
 Docker · GitHub Actions · AWS (EC2, ECR, IAM/OIDC) via Terraform
 
-> **Status: M0 — walking skeleton.** Health endpoint and frontend deployed end-to-end;
-> game logic lands in M1 (see [SPEC §9](docs/SPEC.md) for the milestone plan).
+> **Status: M1 — domain core.** A full round is playable over the HTTP API, locally and
+> in production (one sample puzzle until the admin area exists); the globe frontend lands
+> in M2 (see [SPEC §9](docs/SPEC.md) for the milestone plan).
 
 ## Local development
 
 ```bash
 # Backend (http://localhost:8080) — needs the Compose Postgres running;
-# the dev profile creates a sample puzzle for today
+# the dev profile creates a sample puzzle for today and tomorrow
 docker compose up -d db
 cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
@@ -54,7 +55,9 @@ one deploy unit. CI tests every push; on `main` it also pushes the image to ECR,
 authenticating via **GitHub OIDC** — no long-lived AWS keys exist anywhere. Hosting is a
 single EC2 micro instance behind an Elastic IP, chosen deliberately over Fargate/ALB for
 cost at zero users ([ADR 001](docs/adr/001-single-ec2-over-fargate.md)); shell access is
-SSM-only (no port 22). A $5/month AWS budget alert guards the bill.
+SSM-only (no port 22). A $5/month AWS budget alert guards the bill. Postgres runs as a
+second container on the same instance, reachable only from the app
+([ADR 002](docs/adr/002-postgres-container-on-ec2.md)).
 
 ## Deployment
 
@@ -75,5 +78,15 @@ Redeploy after a new image lands in ECR (any push to `main`):
 ```bash
 terraform apply -replace=aws_instance.app      # fresh instance pulls :latest on boot
 ```
+
+**What a fresh instance does on boot** ([user_data.sh.tftpl](infra/user_data.sh.tftpl)):
+adds a 1 GiB swap file, generates a random database password that never leaves the
+instance, starts Postgres in a private Docker network (no host port), waits until it accepts
+connections, then starts the app. Flyway builds the schema; the sample puzzle switch
+(`TRIANGLOBE_CONTENT_SAMPLEPUZZLE_ENABLED`) makes today and tomorrow playable.
+
+> **Known limitation:** the database lives on the instance's root disk, so **every
+> redeploy starts with an empty database**. Deliberate while there is no data worth
+> keeping; a separate volume is due before M3 ([ADR 002](docs/adr/002-postgres-container-on-ec2.md)).
 
 Tear it all down anytime: `terraform destroy`.

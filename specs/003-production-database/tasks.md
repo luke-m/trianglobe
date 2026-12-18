@@ -1,6 +1,6 @@
 # 003 — Production database: Tasks
 
-**Status:** draft 2026-12-18 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
+**Status:** approved 2026-12-18 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
 Each task starts with its failing tests where code is involved, ends green, and is
 committed on its own (conventional commit). ⚠ marks the tasks containing a "needs human

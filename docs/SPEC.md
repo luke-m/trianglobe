@@ -72,7 +72,7 @@ i18n, non-city target types, "hidden theme" weekly special mode, multiplayer.
 | Frontend | React + TypeScript + Vite + Tailwind, react-globe.gl | Existing strength; globe is the visual showcase |
 | Frontend tests | Vitest + Testing Library | Standard for the stack |
 | CI/CD | GitHub Actions: build, test, lint, Docker image | |
-| Deploy | AWS via Terraform (single small instance or Fargate + RDS) | Makes AWS/Terraform CV claims linkable |
+| Deploy | AWS via Terraform: one EC2 instance running the app and Postgres as containers ([ADR 001](adr/001-single-ec2-over-fargate.md), [ADR 002](adr/002-postgres-container-on-ec2.md)) | Makes AWS/Terraform CV claims linkable; cost first, Fargate + RDS when real users arrive |
 | Local dev | Docker Compose (Postgres + app) | |
 
 ## 5. Architecture
