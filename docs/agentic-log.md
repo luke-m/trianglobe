@@ -134,3 +134,34 @@ by hand against the Docker Compose stack. CI fixed on the way (Docker Hub rate l
   "missing" cannot be answered differently; a test compares both 404 bodies.
 - **CI 429:** log read first, then a fix without a new secret (Postgres from the AWS public
   mirror, Ryuk off on the throwaway runner) instead of rerunning.
+
+## Chore — Guardrails for AI agents (2026-12-18)
+
+Defense in depth for an agent working in auto mode: least privilege first, then
+harness-enforced deny/ask rules (user level + committed copy in `.claude/settings.json`),
+then GitHub branch protection on `main`, with `CLAUDE.md` text rules as the soft last layer.
+
+- **The agent opened the hole it was meant to close.** It turned on branch protection via
+  `gh api` with Lukas's admin login. Lukas asked: if you can turn it on, can you turn it
+  off? Yes — without any prompt. Checking that, the agent found a second gap: `git push
+  origin +main` is a force push the deny patterns did not match. Together they would have
+  defeated the protection. Fixed: `gh api` and `gh repo edit` on ask, `gh repo delete` and
+  `git push * +*` on deny. The real fix (an agent token without the Administration
+  permission) is parked. Lesson: check whether the agent can remove a guardrail with its
+  own rights.
+- **Rules too strict at first.** The first draft denied `rm -rf`, volume deletion and
+  `git reset --hard`. Lukas pushed back: sometimes needed, a prompt is enough. Right — a
+  hard deny pushes an agent to less visible workarounds (`find -delete`). Now deny only for
+  what an agent never needs (force push, `terraform destroy`, `aws` CLI, reading secrets).
+- **Project vs. person.** The agent proposed the agents' AWS roles as Terraform in this
+  repo. Lukas: guardrails are not project-specific. Rules moved to his user settings,
+  AWS roles belong to the account, not to Trianglobe's infrastructure code.
+- **AWS check (read-only, no secrets printed):** found a long-lived access key of the admin
+  user in a plaintext backup file, unused for 152 days since the switch to `aws login`.
+  Lukas first questioned deleting it (the user has MFA). Point that settled it: MFA guards
+  the sign-in, not the key. Deactivated by Lukas, then deleted by him.
+- **Reporting:** the agent first only listed rules; Lukas needed the "why" for AWS options
+  and the access key before deciding. Every rule was approved line by line before it took
+  effect. The ask prompt was confirmed to fire in auto mode on the real push.
+- **CI skips docs-only commits** (`paths-ignore`), Lukas's suggestion; this entry's commit
+  is the first test of it.
