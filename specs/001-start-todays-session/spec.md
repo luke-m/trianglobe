@@ -51,7 +51,8 @@ day, and no answer data ever leaving the server.
 10. **Draft and scheduled puzzles are invisible:** a puzzle dated today but in status
     `DRAFT` or `SCHEDULED` behaves exactly like AC 8.
 11. **Already finished today:** a player whose session for today is completed gets it back
-    with `200 OK`, marked as completed, with zero guesses remaining. The response still
+    with `200 OK`, marked as completed, with zero guesses remaining. *(Amended by spec 002
+    Q1: a finished session reports its leftover guesses; 0 only when the budget ran out.)* The response still
     reveals nothing about the targets; the reveal and score come from the result endpoint
     (feature 002).
 12. **Local test puzzle, never in production:** when the backend runs with the local
