@@ -1,6 +1,6 @@
 # 004 — Play today's puzzle on the globe
 
-**Status:** approved 2026-12-18 · **Milestone:** M2 · **Owner:** Lukas
+**Status:** implemented 2026-12-18 · **Milestone:** M2 · **Owner:** Lukas
 
 ## What
 

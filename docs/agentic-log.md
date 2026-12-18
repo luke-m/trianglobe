@@ -213,3 +213,45 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   top-level sessions.
 - **`terraform plan` failed** on an expired `aws login` session, not on the code.
   Re-login fixed it.
+
+## 004 — Play today's puzzle on the globe (2026-12-18)
+
+- **The manual check found what no test could.** All 48 frontend tests were green, but
+  in the browser the rings were invisible: three-globe draws `pathStroke` in pixels, and
+  1.2 px vanishes on a zoomed-out globe. Dashed rings didn't render at all. The 3D
+  labels were too small to read. Fixed (2–3 px rings, larger labels), and the panel now
+  states the last miss distance in text — a small addition beyond the spec, reported as
+  a deviation. Lesson: jsdom can't see WebGL, so the hand check is a real gate, not a
+  formality.
+- **A hidden browser pane froze the render loop** and briefly looked like a bug; the
+  scene graph (inspected via a temporary debug ref, removed again) showed the rings
+  existed. Showing the pane fixed the screenshots.
+- **Secure-context trap caught in planning:** `crypto.randomUUID()` only exists over
+  HTTPS or on localhost; the live site runs on plain HTTP. The device id is built from
+  `crypto.getRandomValues()` instead.
+- **Agent picked assets for size, Lukas overruled for quality.** The agent swapped the
+  1.5 MB Blue Marble texture for a 245 KB one and kept 1:110m borders; Lukas found both
+  too coarse. Back to Blue Marble, borders at 1:50m via `world-atlas` + `topojson-client`
+  (two new dependencies, approved, spec and plan amended first).
+- **Lukas spotted a game-design flaw in the first playtest:** the exact miss-distance
+  ring lets you triangulate the answer geometrically (two or three rings, or one ring
+  through a suspected city). Kept in 004 as specified, parked as issue #11 — it touches
+  SPEC §1's "triangulation hunt" idea and the scoring tuning.
+- **Replay without deleting data:** for testing, Lukas asked for a reset script. The
+  agent proposed a dev-only "New player" link instead (new device id = new player, no
+  DB delete, absent from the production build); accepted.
+- **Commit hygiene slips:** T5/T6 were committed in swapped order (the flow needs the
+  globe to compile), and the HealthStatus deletion landed in the hook commit instead of
+  the page commit because it was already staged. The agent also slid into English chat
+  mid-thread; Lukas asked why — now pinned: chat in German, repo in English.
+- **Issue list drift:** Lukas noticed #7 was still open although 2f54a76 had done it.
+  Closed with a reference; issues are now reconciled at the start and end of every
+  piece of work.
+- **Lukas found 100 % CPU in Firefox** after the push. globe.gl redraws the WebGL scene
+  every frame even when nothing moves. Fixed by pausing the loop when idle and resuming
+  on input or new data. Two wrong turns on the way: OrbitControls emits `change` about
+  once a second while idle, so listening to it never let the loop pause; and the first
+  measurement was skewed by the preview pane's own screenshots. Neither the tests nor the
+  manual check had looked at CPU — a performance check belongs in the hand check.
+- **Pre-existing, not from 004:** `npm audit` reports 4 advisories in dev tooling
+  (vite, vitest, undici); production dependencies have none.
