@@ -1,7 +1,9 @@
 package com.trianglobe.game;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -10,6 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.trianglobe.Concurrently;
 import com.trianglobe.PostgresIntegrationTest;
@@ -21,6 +26,7 @@ import com.trianglobe.player.Players;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -38,6 +44,8 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	private PublishedPuzzles publishedPuzzles;
 	@Autowired
 	private Players players;
+	@Autowired
+	private PlatformTransactionManager transactions;
 
 	private long playerId;
 	private PublishedPuzzle puzzle;
@@ -91,6 +99,73 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 		assertEquals(1, sessionRows());
 	}
 
+	// --- ownership and locking (spec 002 AC 10) ------------------------------
+
+	@Test
+	void ownSessionIsFoundWithItsPuzzle() {
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+
+		assertEquals(Optional.of(puzzle.id()), inTransaction(() -> store.lockOwned(sessionId, playerId)));
+		assertEquals(Optional.of(puzzle.id()), store.findOwned(sessionId, playerId));
+	}
+
+	@Test
+	void someoneElsesSessionIsNotFound() {
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+		long otherPlayer = players.idForDevice(UUID.randomUUID());
+
+		assertEquals(Optional.empty(), inTransaction(() -> store.lockOwned(sessionId, otherPlayer)));
+		assertEquals(Optional.empty(), store.findOwned(sessionId, otherPlayer));
+	}
+
+	@Test
+	void aSessionThatDoesNotExistIsNotFound() {
+		assertEquals(Optional.empty(), inTransaction(() -> store.lockOwned(4711, playerId)));
+		assertEquals(Optional.empty(), store.findOwned(4711, playerId));
+	}
+
+	@Test
+	void lockingOutsideATransactionIsRefused() {
+		// a row lock without a transaction would be released immediately and
+		// protect nothing — the store refuses instead of pretending
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+
+		assertThrows(IllegalTransactionStateException.class, () -> store.lockOwned(sessionId, playerId));
+	}
+
+	// --- writing guesses and completion (spec 002 AC 5, 6) -------------------
+
+	@Test
+	void appendedGuessesComeBackInOrderAndCountAsUsed() {
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+		PlaySession session = PlaySessionFactory.fresh(puzzle);
+		session.submitGuess(FAR_FROM_EVERYTHING);
+		session.submitGuess(location(2));
+
+		session.guesses().forEach(guess -> store.append(sessionId, guess));
+
+		assertEquals(session.guesses(), store.guessesOf(sessionId));
+		assertEquals(2, jdbc.sql("select guesses_used from play_session where id = ?")
+				.param(sessionId).query(Integer.class).single());
+	}
+
+	@Test
+	void completingWritesTheTimeAndTheScoreTogether() {
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+		Instant at = Instant.parse("2026-12-16T11:30:00Z");
+
+		store.complete(sessionId, at, new Score(575));
+
+		var row = jdbc.sql("select completed_at, score from play_session where id = ?")
+				.param(sessionId).query().singleRow();
+		assertEquals(at, ((java.sql.Timestamp) row.get("completed_at")).toInstant());
+		assertEquals(575, ((Number) row.get("score")).intValue());
+	}
+
+	private <T> T inTransaction(java.util.function.Supplier<T> work) {
+		return new TransactionTemplate(transactions).execute(status -> work.get());
+	}
+
 	// --- stored guesses come back as a session that behaves like the original
 
 	@Test
@@ -134,7 +209,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
 		PlaySession original = PlaySessionFactory.fresh(puzzle);
 		play.accept(original);
-		writeGuesses(sessionId, original.guesses());
+		guessesAppended(sessionId, original.guesses());
 
 		PlaySession restored = PlaySessionFactory.restore(puzzle, store.guessesOf(sessionId));
 
@@ -146,16 +221,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 		}
 	}
 
-	/** Test-side writer: feature 002 brings the production one. */
-	private void writeGuesses(long sessionId, List<Guess> guesses) {
-		for (Guess guess : guesses) {
-			jdbc.sql("""
-					insert into guess (session_id, seq, lat, lng, matched_target_id, distance_km)
-					values (?, ?, ?, ?, ?, ?)""")
-					.params(sessionId, guess.seq(), guess.point().lat(), guess.point().lng(),
-							guess.matchedTargetId(),
-							guess.distanceToClosestUnfound() == null ? null : guess.distanceToClosestUnfound().km())
-					.update();
-		}
+	private void guessesAppended(long sessionId, List<Guess> guesses) {
+		guesses.forEach(guess -> store.append(sessionId, guess));
 	}
 }
