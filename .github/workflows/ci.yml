@@ -24,6 +24,11 @@ jobs:
           cache: maven # keyed on pom.xml; restores ~/.m2 between runs
       - name: Build and test
         run: ./mvnw --batch-mode verify # batch-mode: no interactive/progress noise in logs
+        env:
+          # Ryuk is Testcontainers' clean-up container; it would be pulled from
+          # Docker Hub, whose anonymous limit GitHub's shared runners hit (429).
+          # The runner is thrown away after the job, so nothing needs cleaning.
+          TESTCONTAINERS_RYUK_DISABLED: "true"
 
   frontend:
     runs-on: ubuntu-latest

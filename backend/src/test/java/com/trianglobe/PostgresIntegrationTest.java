@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * Base class for integration tests that need a real database: boots the full
@@ -20,8 +21,15 @@ public abstract class PostgresIntegrationTest {
 	// Deliberately NOT @Testcontainers/@Container: that pair stops the container
 	// after each test class, while Spring keeps the cached context pointing at
 	// the dead port — the second integration test class then fails to connect.
+	// Docker's official image, pulled from AWS's public mirror instead of
+	// Docker Hub: GitHub's runners share IPs and hit Docker Hub's anonymous
+	// pull limit (429). Same image, same tag — Testcontainers only needs to
+	// be told it is a Postgres image.
+	private static final DockerImageName POSTGRES_IMAGE =
+			DockerImageName.parse("public.ecr.aws/docker/library/postgres:16-alpine").asCompatibleSubstituteFor("postgres");
+
 	@ServiceConnection
-	static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+	static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(POSTGRES_IMAGE);
 
 	static {
 		POSTGRES.start();
