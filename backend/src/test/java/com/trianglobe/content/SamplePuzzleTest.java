@@ -1,5 +1,6 @@
 package com.trianglobe.content;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -12,10 +13,16 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
+import com.trianglobe.MutableClock;
 import com.trianglobe.PostgresIntegrationTest;
+import com.trianglobe.TestClockConfig;
 import com.trianglobe.TestPuzzles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,10 +76,15 @@ class SamplePuzzleTest {
 
 	@Nested
 	@TestPropertySource(properties = "trianglobe.content.sample-puzzle.enabled=true")
+	@Import(TestClockConfig.class)
 	class WithTheSwitchOn extends PostgresIntegrationTest {
 
 		@Autowired
 		private SamplePuzzle seeder;
+		@Autowired
+		private MutableClock clock;
+		@Autowired
+		private ScheduledTaskHolder scheduledTasks;
 		@Autowired
 		private PuzzleDay puzzleDay;
 
@@ -89,6 +101,28 @@ class SamplePuzzleTest {
 
 		private String statusOn(LocalDate date) {
 			return jdbc.sql("select status from puzzle where date = ?").param(date).query(String.class).single();
+		}
+
+		@Test
+		void theDailyJobAddsTheNewTomorrowAfterTheDayTurnsOver() {
+			clock.set(Instant.parse("2026-12-18T22:59:00Z")); // 23:59 in Berlin
+			seeder.topUpDaily();
+			clock.set(Instant.parse("2026-12-18T23:01:00Z")); // 00:01 on the 19th in Berlin
+			seeder.topUpDaily();
+
+			assertEquals(List.of(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 19), LocalDate.of(2026, 12, 20)),
+					jdbc.sql("select date from puzzle order by date").query(LocalDate.class).list());
+			assertEquals(15, targets());
+		}
+
+		@Test
+		void theDailyJobIsScheduledByTheConfiguredCronInThePuzzleTimeZone() {
+			assertTrue(scheduledTasks.getScheduledTasks().stream()
+					.map(ScheduledTask::getTask)
+					.filter(CronTask.class::isInstance)
+					.map(CronTask.class::cast)
+					.anyMatch(task -> task.getExpression().equals("0 0 3 * * *")
+							&& task.toString().contains("SamplePuzzle.topUpDaily")));
 		}
 
 		@Test

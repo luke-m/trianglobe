@@ -8,13 +8,15 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Makes sure today and tomorrow have a playable puzzle until the admin area
- * (M4) exists: locally since 001, in production since 003. Tomorrow is created
- * ahead, so at midnight there is never a moment without a puzzle.
+ * (M4) exists: locally since 001, in production since 003. Runs at startup
+ * and once a day. Tomorrow is created ahead, so at midnight there is never a
+ * moment without a puzzle.
  *
  * <p>Switched by {@code trianglobe.content.sample-puzzle.enabled}, off by
  * default: without the switch this class is never even instantiated.
@@ -52,6 +54,15 @@ class SamplePuzzle implements ApplicationRunner {
 
 	@Override
 	public void run(ApplicationArguments args) {
+		ensureTodayAndTomorrow();
+	}
+
+	/**
+	 * Once a day, so a long-running instance still has today and tomorrow
+	 * covered. The time of day does not matter: tomorrow already exists.
+	 */
+	@Scheduled(cron = "${trianglobe.content.sample-puzzle.cron}", zone = "${trianglobe.puzzle.time-zone}")
+	void topUpDaily() {
 		ensureTodayAndTomorrow();
 	}
 
