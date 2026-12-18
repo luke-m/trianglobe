@@ -61,7 +61,7 @@ i18n, non-city target types, "hidden theme" weekly special mode, multiplayer.
 | Layer | Choice | Rationale |
 |---|---|---|
 | Language | Java 21 (LTS) | Regional job-posting keyword #1 |
-| Framework | Spring Boot 3.x — Web, Data JPA, Security, Validation, `@Scheduled` | The stack this project exists to prove |
+| Framework | Spring Boot 4.1 — Web, Data JPA, Security, Validation, `@Scheduled` | The stack this project exists to prove |
 | Build | Maven | Most common in German enterprise |
 | DB | PostgreSQL + Flyway migrations | Standard pairing; migration discipline is CV-relevant |
 | Geo math | Haversine as pure functions in the domain | Deliberately **no PostGIS** — 5 targets/day doesn't justify it; documented as an architecture decision |
