@@ -14,7 +14,7 @@ const COLOR = {
   border: 'rgba(226, 232, 240, 0.55)',
 }
 
-interface Ring { points: Tap[]; color: string; dashed: boolean }
+interface Ring { points: Tap[]; color: string; width: number }
 interface Label { lat: number; lng: number; text: string; color: string }
 
 /**
@@ -30,12 +30,12 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   const rings = useMemo<Ring[]>(() => {
     const all: Ring[] = []
     for (const g of guesses) {
-      all.push({ points: circle(g, bullseyeRadiusKm), color: g.result === 'HIT' ? COLOR.hit : COLOR.miss, dashed: false })
+      all.push({ points: circle(g, bullseyeRadiusKm), color: g.result === 'HIT' ? COLOR.hit : COLOR.miss, width: 3 })
       if (g.result === 'MISS' && g.distanceKm) {
-        all.push({ points: circle(g, g.distanceKm), color: COLOR.distance, dashed: true })
+        all.push({ points: circle(g, g.distanceKm), color: COLOR.distance, width: 2 })
       }
     }
-    if (pendingTap) all.push({ points: circle(pendingTap, bullseyeRadiusKm), color: COLOR.pending, dashed: false })
+    if (pendingTap) all.push({ points: circle(pendingTap, bullseyeRadiusKm), color: COLOR.pending, width: 3 })
     return all
   }, [guesses, bullseyeRadiusKm, pendingTap])
 
@@ -78,17 +78,15 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           pathPointLng="lng"
           pathPointAlt={0.004}
           pathColor={(r: object) => (r as Ring).color}
-          pathStroke={1.2}
-          pathDashLength={(r: object) => ((r as Ring).dashed ? 0.02 : 1)}
-          pathDashGap={(r: object) => ((r as Ring).dashed ? 0.01 : 0)}
+          pathStroke={(r: object) => (r as Ring).width}
           pathTransitionDuration={0}
           labelsData={labels}
           labelLat="lat"
           labelLng="lng"
           labelText="text"
           labelColor={(l: object) => (l as Label).color}
-          labelSize={1.1}
-          labelDotRadius={0.35}
+          labelSize={1.8}
+          labelDotRadius={0.5}
           labelAltitude={0.006}
           labelResolution={2}
           labelsTransitionDuration={0}

@@ -103,6 +103,7 @@ test('hit, miss, finish: labels, counters, and the result is fetched (AC 6, 7, 1
 
   await userEvent.click(globe)
   expect(await screen.findByText(/MISS 1234/)).toBeInTheDocument()
+  expect(screen.getByText(/last guess: 1,234 km/i)).toBeInTheDocument()
   expect(await screen.findByText(/out of guesses/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'tap globe' })).toBeDisabled()
   await waitFor(() => expect(callsTo('/result')).toHaveLength(1))

@@ -27,6 +27,7 @@ export function GamePanel({ state, onRetry, onRetryResult }: Props) {
   const { session } = state
   const foundCount = found(session)
   const left = session.guessesRemaining
+  const last = session.guesses.at(-1)
   return (
     <section className="flex w-full max-w-2xl flex-col items-center gap-2 px-4 text-center">
       <h2 className="text-xl font-semibold text-slate-100 sm:text-2xl">{session.questionText}</h2>
@@ -45,6 +46,11 @@ export function GamePanel({ state, onRetry, onRetryResult }: Props) {
               </li>
             ))}
         </ul>
+      )}
+      {last?.result === 'MISS' && (
+        <p className="text-sm text-orange-300">
+          Last guess: {last.distanceKm?.toLocaleString('en')} km to the closest city not found yet.
+        </p>
       )}
       <p aria-live="polite" className="min-h-6 text-sm">
         {state.phase === 'submitting' && <span className="text-slate-400">Checking your guess…</span>}
