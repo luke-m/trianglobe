@@ -62,10 +62,19 @@ class ApiDocsTest extends PostgresIntegrationTest {
 	}
 
 	@Test
-	void sessionResponseSchemaHasExactlyTheSevenClientFields() {
+	void sessionResponseSchemaHasExactlyTheClientFields() {
 		JsonNode schema = doc.path("components").path("schemas").path("StartSessionResponse");
 		assertEquals(Set.of("sessionId", "questionText", "guessBudget", "guessesRemaining",
-				"targetCount", "bullseyeRadiusKm", "completed"), names(schema.path("properties")));
+				"targetCount", "bullseyeRadiusKm", "completed", "guesses"), names(schema.path("properties")));
+	}
+
+	@Test
+	void documentsTheGuessAndResultEndpointsWithTheirErrorCodes() {
+		JsonNode guess = doc.path("paths").path("/api/sessions/{sessionId}/guesses").path("post");
+		assertEquals(Set.of("200", "400", "404", "409"), names(guess.path("responses")));
+
+		JsonNode result = doc.path("paths").path("/api/sessions/{sessionId}/result").path("get");
+		assertEquals(Set.of("200", "400", "404", "409"), names(result.path("responses")));
 	}
 
 	private static Set<String> names(JsonNode object) {
