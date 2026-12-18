@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import ReactGlobe from 'react-globe.gl'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import ReactGlobe, { type GlobeMethods } from 'react-globe.gl'
 import { bordersFromTopology } from './borders'
 import { circle } from './circle'
 import { hitLabel, type GlobeProps } from './globeProps'
@@ -15,6 +15,9 @@ const COLOR = {
   border: 'rgba(226, 232, 240, 0.55)',
 }
 
+/** How long the globe keeps drawing after the last movement or change. */
+const IDLE_BEFORE_PAUSE_MS = 1500
+
 interface Ring { points: Tap[]; color: string; width: number }
 interface Label { lat: number; lng: number; text: string; color: string }
 
@@ -27,6 +30,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   const container = useRef<HTMLDivElement>(null)
   const size = useSize(container)
   const countries = useCountries()
+  const globe = useRef<GlobeMethods | undefined>(undefined)
 
   const rings = useMemo<Ring[]>(() => {
     const all: Ring[] = []
@@ -49,6 +53,9 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
     return all
   }, [guesses, pendingTap, targetCount])
 
+  const wake = useRenderOnDemand(globe, container)
+  useEffect(() => wake(), [rings, labels, countries, size, wake])
+
   // Taps on a country, a ring or a label count like taps on the globe itself.
   const tap = (coords: { lat: number; lng: number }) => {
     if (interactive) onTap({ lat: coords.lat, lng: coords.lng })
@@ -58,6 +65,8 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
     <div ref={container} className={`w-full ${interactive ? 'cursor-crosshair' : 'cursor-default'}`}>
       {size.width > 0 && (
         <ReactGlobe
+          ref={globe}
+          onGlobeReady={wake}
           width={size.width}
           height={size.height}
           backgroundColor="rgba(0,0,0,0)"
@@ -95,6 +104,57 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
       )}
     </div>
   )
+}
+
+/**
+ * globe.gl redraws the whole WebGL scene on every frame (~60 per second) even when
+ * nothing moves, which kept one CPU core busy. Here the loop runs only while something
+ * changes: a drag or zoom and its inertia, new rings or labels, a resize. After IDLE_BEFORE_PAUSE_MS without change it pauses.
+ */
+function useRenderOnDemand(
+  globe: React.RefObject<GlobeMethods | undefined>,
+  container: React.RefObject<HTMLDivElement | null>,
+) {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  const interacting = useRef(false)
+  const scheduled = useRef(false)
+
+  const wake = useCallback(() => {
+    const instance = globe.current
+    if (!instance) return
+    instance.resumeAnimation()
+    clearTimeout(timer.current)
+    if (interacting.current) return // keep drawing until the drag or zoom ends
+    timer.current = setTimeout(() => globe.current?.pauseAnimation(), IDLE_BEFORE_PAUSE_MS)
+  }, [globe])
+
+  useEffect(() => {
+    const element = container.current
+    const controls = globe.current?.controls()
+    // globe.gl starts its loop on mount; schedule the first pause once the instance exists.
+    if (globe.current && !scheduled.current) {
+      scheduled.current = true
+      wake()
+    }
+    // OrbitControls also emits 'change' about once a second while idle, which would
+    // never let the loop pause, so only the start and end of real input count.
+    const onStart = () => { interacting.current = true; wake() }
+    const onEnd = () => { interacting.current = false; wake() } // grace period covers inertia
+    const events = ['pointerdown', 'wheel', 'touchstart'] as const
+    events.forEach((e) => element?.addEventListener(e, wake, { passive: true }))
+    controls?.addEventListener('start', onStart)
+    controls?.addEventListener('end', onEnd)
+    return () => {
+      events.forEach((e) => element?.removeEventListener(e, wake))
+      controls?.removeEventListener('start', onStart)
+      controls?.removeEventListener('end', onEnd)
+    }
+  }) // re-attached after each render: the controls exist only once the globe has mounted
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  return wake
 }
 
 function useSize(ref: React.RefObject<HTMLDivElement | null>) {
