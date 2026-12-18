@@ -1,6 +1,6 @@
-import { HealthStatus } from './HealthStatus'
+import { HealthStatus } from '../HealthStatus'
 
-function App() {
+export default function HomePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-950 text-slate-100">
       <h1 className="text-5xl font-bold tracking-tight">Trianglobe</h1>
@@ -9,5 +9,3 @@ function App() {
     </main>
   )
 }
-
-export default App

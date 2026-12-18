@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
-# Single production image: the Vite build is baked into the Spring Boot jar's
-# static resources, so one container serves both the frontend and the API.
+# Single production image: the Next.js static export (ADR-004) is baked into the
+# Spring Boot jar's static resources, so one container serves both the frontend
+# and the API. No Node process runs in production.
 
 # --- Stage 1: frontend build (discarded after the build) ---
 FROM node:22-alpine AS frontend
@@ -21,8 +22,8 @@ COPY backend/.mvn .mvn
 # only, so source edits don't re-download the world.
 RUN ./mvnw -q dependency:go-offline
 COPY backend/src src
-# The wiring: Vite's output becomes static resources inside the jar.
-COPY --from=frontend /build/dist src/main/resources/static
+# The wiring: the static export (out/) becomes static resources inside the jar.
+COPY --from=frontend /build/out src/main/resources/static
 # Tests run in CI before any image is built; the image build just packages.
 RUN ./mvnw -q package -DskipTests
 

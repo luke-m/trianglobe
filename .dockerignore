@@ -8,6 +8,8 @@ docs
 backend/target
 frontend/node_modules
 frontend/dist
+frontend/out
+frontend/.next
 frontend/coverage
 *.md
 .DS_Store
