@@ -44,6 +44,23 @@ curl -i localhost:8080/api/sessions/<sessionId>/result -H "X-Device-Id: $DEVICE"
 
 Tests: `./mvnw verify` (backend) · `npm test` (frontend)
 
+### Playing on a phone against this Mac
+
+`scripts/dev.sh` keeps the game on this Mac only. Two ways to reach it from a phone:
+
+- **Same Wi-Fi (Android and iPhone):** `scripts/dev.sh --lan` opens the dev server to the
+  local network and prints `http://<Mac's LAN IP>:3000` — type that on the phone. macOS may
+  ask once to allow incoming connections for `node`. For a production-like check, build
+  the jar and run the `prod-build` launch config instead: `http://<Mac's LAN IP>:8081`.
+  Plain HTTP on a LAN address is no secure context, the same as the live site today.
+- **USB, Android (with DevTools for the phone's tab):** turn on *Developer options → USB
+  debugging* on the phone, plug it in, and open `chrome://inspect/#devices` in Chrome on the
+  Mac. Under *Port forwarding* add `3000` → `localhost:3000` and tick *Enable port
+  forwarding*. The phone's Chrome then opens `http://localhost:3000` (plain `scripts/dev.sh`
+  is enough), and *inspect* next to its tab gives console, network and event logs.
+- **iPhone:** no port forwarding; open the page the Wi-Fi way and, for a console, turn on
+  *Settings → Safari → Advanced → Web Inspector* and use Safari's *Develop* menu on the Mac.
+
 **API docs:** with the `dev` profile (both commands above), Swagger UI is at
 http://localhost:8080/swagger-ui.html and the OpenAPI document at `/v3/api-docs`.
 "Try it out" sends real requests to the running app and writes to its database.

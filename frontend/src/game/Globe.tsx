@@ -7,6 +7,7 @@ import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
 import { playScene, revealScene, type Label, type Ring } from './globeScene'
+import { createTapGuard, type PointerSample } from './tapGuard'
 
 const BORDER_COLOR = '#e2e8f0'
 
@@ -25,7 +26,7 @@ const IDLE_BEFORE_PAUSE_MS = 1500
 /**
  * The 3D globe (spec 004 AC 6, 7, 7a, 7b, 12a, 13; the end reveal of spec 005). It only draws what it is given and
  * reports taps; every answer comes from the server via the play flow. Checked by hand
- * (jsdom has no WebGL).
+ * (jsdom has no WebGL); what counts as a tap is unit-tested in tapGuard.
  */
 export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, interactive, onTap, reveal }: GlobeProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -45,11 +46,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   const borders = useBorders(globe, ready, countries)
   useCappedPixelRatio(globe, ready)
   useEffect(() => wake(), [rings, labels, borders, size, ready, wake])
-
-  // Taps on a country, a ring or a label count like taps on the globe itself.
-  const tap = (coords: { lat: number; lng: number }) => {
-    if (interactive) onTap({ lat: coords.lat, lng: coords.lng })
-  }
+  useTaps(globe, container, interactive, onTap)
 
   return (
     <div ref={container} className={`h-full w-full overflow-hidden ${interactive ? 'cursor-crosshair' : 'cursor-default'}`}>
@@ -64,9 +61,6 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           backgroundColor="rgba(0,0,0,0)"
           globeImageUrl="/globe/earth-blue-marble.jpg"
           atmosphereColor="#93c5fd"
-          onGlobeClick={tap}
-          onPathClick={(_, __, coords) => tap(coords)}
-          onLabelClick={(_, __, coords) => tap(coords)}
           pathsData={rings}
           pathPoints="points"
           pathPointLat="lat"
@@ -89,6 +83,50 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
       )}
     </div>
   )
+}
+
+/**
+ * Taps become guesses here, not through globe.gl's onGlobeClick (issue #13): that let a
+ * pinch or drag on phones through and, with the render loop paused, sometimes dropped a
+ * real click, because it acts on a hover state only the render loop updates. The tap
+ * guard decides what a tap is; the tap point is then ray-cast onto the globe directly,
+ * so a tap on a country, ring or label counts like one on the globe beneath it, and a
+ * tap into space next to the globe sends nothing.
+ */
+function useTaps(
+  globe: React.RefObject<GlobeMethods | undefined>,
+  container: React.RefObject<HTMLDivElement | null>,
+  interactive: boolean,
+  onTap: GlobeProps['onTap'],
+) {
+  const latest = useRef({ interactive, onTap })
+  useEffect(() => { latest.current = { interactive, onTap } })
+
+  useEffect(() => {
+    const element = container.current
+    if (!element) return
+    const guard = createTapGuard()
+    const sample = (e: PointerEvent): PointerSample => ({
+      pointerId: e.pointerId, pointerType: e.pointerType, button: e.button,
+      x: e.clientX, y: e.clientY, time: e.timeStamp,
+    })
+    const onDown = (e: PointerEvent) => guard.down(sample(e))
+    const onMove = (e: PointerEvent) => guard.move(sample(e))
+    const onCancel = (e: PointerEvent) => guard.cancel(e.pointerId, e.timeStamp)
+    const onUp = (e: PointerEvent) => {
+      const point = guard.up(sample(e))
+      const instance = globe.current
+      if (!point || !instance || !latest.current.interactive) return
+      const box = element.getBoundingClientRect()
+      const coords = instance.toGlobeCoords(point.x - box.left, point.y - box.top)
+      if (coords) latest.current.onTap({ lat: coords.lat, lng: coords.lng })
+    }
+    const listeners = [
+      ['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onCancel],
+    ] as const
+    listeners.forEach(([type, listener]) => element.addEventListener(type, listener, { passive: true }))
+    return () => listeners.forEach(([type, listener]) => element.removeEventListener(type, listener))
+  }, [globe, container])
 }
 
 /**

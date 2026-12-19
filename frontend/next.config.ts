@@ -24,6 +24,10 @@ const exportConfig: NextConfig = {
 // lives only in the dev-server phase. In dev the page runs on :3000.
 const devConfig: NextConfig = {
   ...baseConfig,
+  // `scripts/dev.sh --lan` lets a phone in the same Wi-Fi play against this Mac.
+  // Next.js blocks dev resources requested from any host but localhost, so the
+  // Mac's LAN address is allowed here, and only when that opt-in set it.
+  allowedDevOrigins: process.env.TRIANGLOBE_DEV_LAN_HOST ? [process.env.TRIANGLOBE_DEV_LAN_HOST] : [],
   async rewrites() {
     return [{ source: '/api/:path*', destination: 'http://localhost:8080/api/:path*' }]
   },
