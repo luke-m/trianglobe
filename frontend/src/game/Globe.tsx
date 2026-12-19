@@ -5,17 +5,10 @@ import ReactGlobe, { type GlobeMethods } from 'react-globe.gl'
 import type { Feature, Geometry } from 'geojson'
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
 import { borderLinePositions, bordersFromTopology } from './borders'
-import { circle } from './circle'
-import { hitLabel, type GlobeProps } from './globeProps'
-import type { Tap } from './types'
+import type { GlobeProps } from './globeProps'
+import { playScene, type Label, type Ring } from './globeScene'
 
-const COLOR = {
-  hit: '#4ade80',
-  miss: '#fb923c',
-  pending: '#e2e8f0',
-  distance: 'rgba(251, 146, 60, 0.55)',
-  border: '#e2e8f0',
-}
+const BORDER_COLOR = '#e2e8f0'
 
 /** Border lines sit just above the surface so the texture never hides them. */
 const BORDER_ALTITUDE = 0.002
@@ -29,9 +22,6 @@ const MAX_PIXEL_RATIO = 1.5
 /** How long the globe keeps drawing after the last movement or change. */
 const IDLE_BEFORE_PAUSE_MS = 1500
 
-interface Ring { points: Tap[]; color: string; width: number }
-interface Label { lat: number; lng: number; text: string; color: string }
-
 /**
  * The 3D globe (spec 004 AC 6, 7, 7a, 7b, 12a, 13). It only draws what it is given and
  * reports taps; every answer comes from the server via the play flow. Checked by hand
@@ -43,26 +33,10 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   const countries = useCountries()
   const globe = useRef<GlobeMethods | undefined>(undefined)
 
-  const rings = useMemo<Ring[]>(() => {
-    const all: Ring[] = []
-    for (const g of guesses) {
-      all.push({ points: circle(g, bullseyeRadiusKm), color: g.result === 'HIT' ? COLOR.hit : COLOR.miss, width: 3 })
-      if (g.result === 'MISS' && g.distanceKm) {
-        all.push({ points: circle(g, g.distanceKm), color: COLOR.distance, width: 2 })
-      }
-    }
-    if (pendingTap) all.push({ points: circle(pendingTap, bullseyeRadiusKm), color: COLOR.pending, width: 3 })
-    return all
-  }, [guesses, bullseyeRadiusKm, pendingTap])
-
-  const labels = useMemo<Label[]>(() => {
-    const all: Label[] = guesses.map((g) =>
-      g.result === 'HIT'
-        ? { lat: g.lat, lng: g.lng, text: hitLabel(g, targetCount), color: COLOR.hit }
-        : { lat: g.lat, lng: g.lng, text: `${g.distanceKm?.toLocaleString('en')} km`, color: COLOR.miss })
-    if (pendingTap) all.push({ ...pendingTap, text: '…', color: COLOR.pending })
-    return all
-  }, [guesses, pendingTap, targetCount])
+  const { rings, labels } = useMemo(
+    () => playScene(guesses, pendingTap, bullseyeRadiusKm, targetCount),
+    [guesses, pendingTap, bullseyeRadiusKm, targetCount],
+  )
 
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
@@ -180,7 +154,7 @@ function useBorders(globe: React.RefObject<GlobeMethods | undefined>, ready: boo
     const positions = borderLinePositions(countries, (lat, lng) => instance.getCoords(lat, lng, BORDER_ALTITUDE))
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    const material = new LineBasicMaterial({ color: COLOR.border, transparent: true, opacity: BORDER_OPACITY })
+    const material = new LineBasicMaterial({ color: BORDER_COLOR, transparent: true, opacity: BORDER_OPACITY })
     const lines = new LineSegments(geometry, material)
     lines.raycast = () => {} // decoration only: taps must reach the globe underneath
     setLayer([{ lines }])
