@@ -1,6 +1,6 @@
 # 006 — Region hints instead of miss distance: Tasks
 
-**Status:** approved 2026-12-19; T1–T16 done 2026-12-19, T17 waits for push + CI · **Spec:** [spec.md](spec.md) ·
+**Status:** approved 2026-12-19; done 2026-12-19, pushed (up to 3799df8) · **Spec:** [spec.md](spec.md) ·
 **Plan:** [plan.md](plan.md)
 
 Each task starts with failing tests for the acceptance criteria it names, then the
