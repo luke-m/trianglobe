@@ -9,8 +9,7 @@ import {
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
 import {
-  areaCenter, FILL, HOVER_OPACITY, hintFillAreas, playScene, revealScene, stripeNormal, withAlpha,
-  type AreaFill, type Label, type Ring,
+  areaCenter, FILL, hintFillAreas, playScene, revealScene, stripeNormal, type AreaFill, type Label, type Ring,
 } from './globeScene'
 import { createTapGuard, type PointerSample } from './tapGuard'
 
@@ -62,24 +61,12 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   // Only the hinted countries become polygons — at most a continent (~60), never all 241,
   // which is what made the polygon layer slow for the borders (#12).
   const fills = useFills(countries, guesses, reveal)
-  const [hovered, setHovered] = useState<{ area?: string; label?: Label }>({})
-  useEffect(() => {
-    for (const f of fills) {
-      const uniforms = (f.material as ShaderMaterial).uniforms
-      uniforms.opacity.value = f.area === hovered.area ? HOVER_OPACITY : FILL[f.level].opacity
-    }
-  }, [fills, hovered])
-  const labelColor = useCallback((l: object) => {
-    const label = l as Label
-    const seeThrough = label === hovered.label || (label.area !== undefined && label.area === hovered.area)
-    return seeThrough ? withAlpha(label.color, HOVER_OPACITY) : label.color
-  }, [hovered])
 
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
   const borders = useBorders(globe, ready, countries)
   useCappedPixelRatio(globe, ready)
-  useEffect(() => wake(), [rings, labels, fills, borders, size, ready, wake, hovered])
+  useEffect(() => wake(), [rings, labels, fills, borders, size, ready, wake])
   useTaps(globe, container, interactive, onTap)
 
   return (
@@ -103,10 +90,6 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           polygonAltitude={FILL_ALTITUDE}
           polygonCapCurvatureResolution={FILL_CURVATURE_RESOLUTION}
           polygonsTransitionDuration={0}
-          onPolygonHover={(f: object | null) =>
-            setHovered((h) => ({ ...h, area: (f as { area: string } | null)?.area ?? h.label?.area }))}
-          onLabelHover={(l: object | null) =>
-            setHovered({ label: (l as Label | null) ?? undefined, area: (l as Label | null)?.area })}
           pathsData={rings}
           pathPoints="points"
           pathPointLat="lat"
@@ -119,7 +102,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           labelLat="lat"
           labelLng="lng"
           labelText="text"
-          labelColor={labelColor}
+          labelColor={(l: object) => (l as Label).color}
           labelSize={1.8}
           labelDotRadius={0.5}
           labelAltitude={0.006}
@@ -144,7 +127,7 @@ function useFills(
   countries: Feature<Geometry>[],
   guesses: GlobeProps['guesses'],
   reveal: GlobeProps['reveal'],
-): { geometry: Geometry; material: Material; area: string; level: AreaFill['level'] }[] {
+): { geometry: Geometry; material: Material }[] {
   const areas = hintFillAreas(guesses, reveal)
   const key = JSON.stringify([...areas].sort(([a], [b]) => a.localeCompare(b)))
   const materials = useRef(new Map<string, Material>())
@@ -165,7 +148,7 @@ function useFills(
         material = fillMaterial(fill.level, stripeNormal(areaCenter(features.flatMap(outerRingPoints))))
         materials.current.set(id, material)
       }
-      return features.map((f) => ({ geometry: f.geometry, material: material!, area, level: fill.level }))
+      return features.map((f) => ({ geometry: f.geometry, material: material! }))
     })
     // `areas` is fully described by `key`; recomputing on a new but equal map is the rebuild we avoid
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,8 +302,7 @@ function useRenderOnDemand(
     // never let the loop pause, so only the start and end of real input count.
     const onStart = () => { interacting.current = true; wake() }
     const onEnd = () => { interacting.current = false; wake() } // grace period covers inertia
-    // pointermove too: globe.gl updates hover (AC 14b) only while its loop draws
-    const events = ['pointerdown', 'pointermove', 'wheel', 'touchstart'] as const
+    const events = ['pointerdown', 'wheel', 'touchstart'] as const
     events.forEach((e) => element?.addEventListener(e, wake, { passive: true }))
     controls?.addEventListener('start', onStart)
     controls?.addEventListener('end', onEnd)

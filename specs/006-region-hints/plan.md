@@ -129,9 +129,8 @@ product, not the plane distance), so stripes keep their width to the area's edge
 period is about 60 km (1 globe unit); where that would be finer than ~6 screen pixels the
 shader switches to doubled periods, cross-fading between neighbouring octaves (the way a
 mipmap picks a texture level), so zoomed out the stripes stay visible instead of mush.
-Hover (AC 14b): globe.gl's onPolygonHover/onLabelHover name the area; that area's
-material opacity and its labels' alpha drop to 0.1. Pointer moves wake the paused render
-loop, since globe.gl only updates hover while it draws (the #13 lesson). All fill materials draw with a
+Hint labels draw at reduced alpha (AC 14b). A hover fade was built and withdrawn: no
+hover on touch devices. All fill materials draw with a
 depth offset and without writing depth, and caps are triangulated finer
 (`polygonCapCurvatureResolution`), so large areas no longer sink into the globe surface —
 the first version flickered (z-fighting) over Russia and East Africa. Globe labels drop

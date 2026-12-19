@@ -109,10 +109,10 @@ numeric code the border data already uses.
     hints redraws nothing. A cold miss shows its tap in a cold colour and marks
     nothing. Where hints overlap, each country shows the hottest hint it ever got. Hints
     stay as they were said, also after the target behind them is found (Q14).
-14b. **See through on hover (added 2026-12-19 after Lukas's playtest):** with a mouse,
-    pointing at a hinted area or at a hint's label makes that area's marking and its label
-    nearly transparent (about 10 %), so mountains and rivers underneath can be read;
-    moving away restores them. Touch devices have no hover and are not covered by 006.
+14b. **Hint labels translucent (amended 2026-12-19):** the hint names on the globe are
+    drawn slightly translucent, so they cover less of the relief underneath. (A
+    see-through-on-hover variant was built and withdrawn the same day: touch devices have
+    no hover. Keeping the relief readable under hints is open, see issue "hints hide relief".)
 14a. **Names on the globe (amended 2026-12-19):** labels on the globe show names without
     accents ("Cote d'Ivoire"), because the globe's label font has no accented Latin
     letters; text outside the globe keeps them ("Côte d'Ivoire is right.").

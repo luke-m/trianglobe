@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe, withAlpha } from './globeScene'
+import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe, withAlpha, HINT_LABEL_OPACITY } from './globeScene'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
@@ -32,8 +32,8 @@ describe('playScene (spec 004: what the globe draws during play)', () => {
     const scene = playScene([regionMiss, countryMiss], undefined, 50, 5)
 
     expect(scene.labels).toEqual([
-      { lat: 12.6, lng: -8.0, text: 'Western Africa', color: COLOR.hint.REGION, area: 'Western Africa' },
-      { lat: 14.5, lng: -16.0, text: 'Senegal', color: COLOR.hint.COUNTRY, area: 'Senegal' },
+      { lat: 12.6, lng: -8.0, text: 'Western Africa', color: withAlpha(COLOR.hint.REGION, HINT_LABEL_OPACITY) },
+      { lat: 14.5, lng: -16.0, text: 'Senegal', color: withAlpha(COLOR.hint.COUNTRY, HINT_LABEL_OPACITY) },
     ])
   })
 
@@ -41,7 +41,7 @@ describe('playScene (spec 004: what the globe draws during play)', () => {
     const scene = playScene([miss], undefined, 50, 5)
 
     expect(scene.rings[0].color).toBe(COLOR.hint.NONE)
-    expect(scene.labels).toEqual([{ lat: 10, lng: 20, text: 'Cold', color: COLOR.hint.NONE }])
+    expect(scene.labels).toEqual([{ lat: 10, lng: 20, text: 'Cold', color: withAlpha(COLOR.hint.NONE, HINT_LABEL_OPACITY) }])
   })
 
   test('the bullseye ring has the bullseye radius', () => {
@@ -210,17 +210,17 @@ describe('stripeNormal (stripes run straight through the middle of their area)',
   })
 })
 
-describe('hover support (spec 006 AC 14b)', () => {
-  test('a hint label knows its area, a cold one and a hit have none', () => {
+describe('hint labels are translucent (spec 006 AC 14b)', () => {
+  test('the hint name is drawn with reduced alpha, a found city in full', () => {
     const region: PlayedGuess = {
       seq: 1, lat: 17, lng: -4, result: 'MISS',
       hint: { level: 'REGION', areaName: 'Western Africa', countryCodes: ['466'] },
     }
-    const cold: PlayedGuess = { seq: 2, lat: 0, lng: -30, result: 'MISS', hint: { level: 'NONE' } }
-    const hit: PlayedGuess = { seq: 3, lat: 48.9, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
+    const hit: PlayedGuess = { seq: 2, lat: 48.9, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
 
-    expect(playScene([region, cold, hit], undefined, 50, 5).labels.map((l) => l.area))
-      .toEqual(['Western Africa', undefined, undefined])
+    expect(HINT_LABEL_OPACITY).toBeLessThan(1)
+    expect(playScene([region, hit], undefined, 50, 5).labels.map((l) => l.color))
+      .toEqual([withAlpha(COLOR.hint.REGION, HINT_LABEL_OPACITY), COLOR.hit])
   })
 
   test('withAlpha turns a hex colour into a translucent one', () => {
