@@ -1,5 +1,8 @@
 package com.trianglobe.content;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -35,19 +38,25 @@ class TargetEntity {
 	@Column(name = "rank", nullable = false)
 	private int rank;
 
+	/** ISO 3166-1 numeric (spec 006); region and continent follow from it. */
+	@Column(name = "country_code", nullable = false, length = 3)
+	@JdbcTypeCode(SqlTypes.CHAR) // char(3) in V4, not varchar: validate checks the type
+	private String countryCode;
+
 	protected TargetEntity() {
 		// for JPA
 	}
 
-	TargetEntity(PuzzleEntity puzzle, String name, double lat, double lng, int rank) {
+	TargetEntity(PuzzleEntity puzzle, String name, double lat, double lng, int rank, String countryCode) {
 		this.puzzle = puzzle;
 		this.name = name;
 		this.lat = lat;
 		this.lng = lng;
 		this.rank = rank;
+		this.countryCode = countryCode;
 	}
 
 	PublishedPuzzle.Target toView() {
-		return new PublishedPuzzle.Target(id, name, lat, lng, rank);
+		return new PublishedPuzzle.Target(id, name, lat, lng, rank, countryCode);
 	}
 }

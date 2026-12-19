@@ -35,6 +35,7 @@ class PublishedPuzzlesTest extends PostgresIntegrationTest {
 		assertEquals("Paris", puzzle.targets().getFirst().name());
 		assertEquals(48.8566, puzzle.targets().getFirst().lat());
 		assertEquals(2.3522, puzzle.targets().getFirst().lng());
+		assertEquals("250", puzzle.targets().getFirst().countryCode());
 	}
 
 	@Test

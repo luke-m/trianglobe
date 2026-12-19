@@ -17,15 +17,16 @@ public final class TestPuzzles {
 
 	/** Name, lat, lng — listed in rank order 1..5. */
 	public static final List<FixtureTarget> TARGETS = List.of(
-			new FixtureTarget("Paris", 48.8566, 2.3522),
-			new FixtureTarget("Kinshasa", -4.4419, 15.2663),
-			new FixtureTarget("Montreal", 45.5017, -73.5673),
-			new FixtureTarget("Abidjan", 5.3600, -4.0083),
-			new FixtureTarget("Casablanca", 33.5731, -7.5898));
+			new FixtureTarget("Paris", 48.8566, 2.3522, "250"),
+			new FixtureTarget("Kinshasa", -4.4419, 15.2663, "180"),
+			new FixtureTarget("Montreal", 45.5017, -73.5673, "124"),
+			new FixtureTarget("Abidjan", 5.3600, -4.0083, "384"),
+			new FixtureTarget("Casablanca", 33.5731, -7.5898, "504"));
 
 	public static final double BULLSEYE_RADIUS_KM = 50.0;
 
-	public record FixtureTarget(String name, double lat, double lng) {
+	/** countryCode: ISO 3166-1 numeric (spec 006). */
+	public record FixtureTarget(String name, double lat, double lng, String countryCode) {
 	}
 
 	private TestPuzzles() {
@@ -48,8 +49,8 @@ public final class TestPuzzles {
 		// by rank instead of relying on insertion order
 		for (int rank = TARGETS.size(); rank >= 1; rank--) {
 			FixtureTarget target = TARGETS.get(rank - 1);
-			jdbc.sql("insert into target (puzzle_id, name, lat, lng, rank) values (?, ?, ?, ?, ?)")
-					.params(puzzleId, target.name(), target.lat(), target.lng(), rank)
+			jdbc.sql("insert into target (puzzle_id, name, lat, lng, rank, country_code) values (?, ?, ?, ?, ?, ?)")
+					.params(puzzleId, target.name(), target.lat(), target.lng(), rank, target.countryCode())
 					.update();
 		}
 		return puzzleId;

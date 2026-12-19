@@ -62,8 +62,8 @@ class PuzzleEntity {
 		this.status = status;
 	}
 
-	void addTarget(String name, double lat, double lng, int rank) {
-		targets.add(new TargetEntity(this, name, lat, lng, rank));
+	void addTarget(String name, double lat, double lng, int rank, String countryCode) {
+		targets.add(new TargetEntity(this, name, lat, lng, rank, countryCode));
 	}
 
 	Long id() {

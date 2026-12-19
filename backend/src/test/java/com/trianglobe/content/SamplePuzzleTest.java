@@ -116,6 +116,16 @@ class SamplePuzzleTest {
 		}
 
 		@Test
+		void everySampleCityKnowsItsCountry() {
+			seeder.ensureTodayAndTomorrow();
+
+			// spec 006 AC 21: Kinshasa, Paris, Abidjan, Montreal, Dakar
+			assertEquals(List.of("180", "250", "384", "124", "686"),
+					jdbc.sql("select country_code from target where puzzle_id = (select min(id) from puzzle) order by rank")
+							.query(String.class).list());
+		}
+
+		@Test
 		void theDailyJobIsScheduledByTheConfiguredCronInThePuzzleTimeZone() {
 			assertTrue(scheduledTasks.getScheduledTasks().stream()
 					.map(ScheduledTask::getTask)

@@ -13,6 +13,7 @@ public record PublishedPuzzle(long id, String questionText, double bullseyeRadiu
 		targets = List.copyOf(targets);
 	}
 
-	public record Target(long id, String name, double lat, double lng, int rank) {
+	/** countryCode: ISO 3166-1 numeric, three digits (spec 006). */
+	public record Target(long id, String name, double lat, double lng, int rank, String countryCode) {
 	}
 }

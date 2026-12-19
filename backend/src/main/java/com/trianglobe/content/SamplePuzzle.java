@@ -31,16 +31,17 @@ class SamplePuzzle implements ApplicationRunner {
 	static final String SOURCE_NOTE = "Sample puzzle (city proper populations, approximate)";
 	static final double BULLSEYE_RADIUS_KM = 50.0;
 
-	private record Target(String name, double lat, double lng) {
+	/** countryCode: ISO 3166-1 numeric (spec 006 AC 21). */
+	private record Target(String name, double lat, double lng, String countryCode) {
 	}
 
 	/** Rank order 1..5. */
 	private static final List<Target> TARGETS = List.of(
-			new Target("Kinshasa", -4.4419, 15.2663),
-			new Target("Paris", 48.8566, 2.3522),
-			new Target("Abidjan", 5.3600, -4.0083),
-			new Target("Montreal", 45.5017, -73.5673),
-			new Target("Dakar", 14.7167, -17.4677));
+			new Target("Kinshasa", -4.4419, 15.2663, "180"),
+			new Target("Paris", 48.8566, 2.3522, "250"),
+			new Target("Abidjan", 5.3600, -4.0083, "384"),
+			new Target("Montreal", 45.5017, -73.5673, "124"),
+			new Target("Dakar", 14.7167, -17.4677, "686"));
 
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transaction;
@@ -100,8 +101,8 @@ class SamplePuzzle implements ApplicationRunner {
 	private void insertTargets(long puzzleId) {
 		for (int rank = 1; rank <= TARGETS.size(); rank++) {
 			Target target = TARGETS.get(rank - 1);
-			jdbc.sql("insert into target (puzzle_id, name, lat, lng, rank) values (?, ?, ?, ?, ?)")
-					.params(puzzleId, target.name(), target.lat(), target.lng(), rank)
+			jdbc.sql("insert into target (puzzle_id, name, lat, lng, rank, country_code) values (?, ?, ?, ?, ?, ?)")
+					.params(puzzleId, target.name(), target.lat(), target.lng(), rank, target.countryCode())
 					.update();
 		}
 	}
