@@ -1,6 +1,6 @@
 # 005 — End reveal and score breakdown
 
-**Status:** amended 2026-12-19 (result modal, full-screen layout) · **Milestone:** M2 · **Owner:** Lukas
+**Status:** implemented 2026-12-19 (amended: result dialog, full-screen layout) · **Milestone:** M2 · **Owner:** Lukas
 
 ## What
 

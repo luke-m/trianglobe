@@ -276,7 +276,7 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
 - **Jargon slipped into the tasks.** "Scene" (the pure data of what the globe draws)
   was used without a plain explanation; Lukas had to ask how T2 and T4 differ.
 - **The agent broke its own spec and the hand check caught it.** The result list went
-  above the globe, although the spec says below; on a normal window the list pushed
+  above the globe, although the spec said below; on a normal window the list pushed
   the globe half off-screen. All tests were green, since none look at layout. Moved
   under the globe in a separate fix commit.
 - **Test-first slip in T3:** the panel's test and component were written in the same
@@ -287,3 +287,16 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   in 3 s idle (loop paused), 76 fps and 29 draw calls per frame while rotating.
 - **Found in passing, not fixed:** two of about ten desktop clicks on the globe sent
   no guess. Not investigated; noted on #13, whose own tap guard should cover it.
+- **Lukas's own playtest found two things the agent's check missed.** (1) Every guess
+  failed with "didn't go through": he played in the preview pane while the agent had
+  already stopped the server and the database after its hand check (the console shows
+  `ERR_CONNECTION_REFUSED`). Not a bug in the game; he asked for `scripts/dev.sh` to
+  start the whole local stack in one go. (2) The result list under the globe made the
+  page scroll, and the mouse wheel over the globe zooms instead. Spec amended (AC 5a,
+  8a): full-screen layout without a scrollbar, list and score in a dialog over the
+  globe that can be closed and reopened. The agent had measured frame rate and idle
+  draws, but not how scrolling feels.
+- **Testing split, Lukas's proposal:** the agent runs the automated suites and the
+  measurable checks (performance, scrollbar at several window sizes, console errors);
+  Lukas does the hands-on "how does it feel" testing.
+
