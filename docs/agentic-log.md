@@ -316,3 +316,45 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
 - **Measurable check:** in the production build, 8 of 8 clicks after the render loop had
   paused sent a guess; a drag and a click into space sent none. Lukas checked pinch,
   rotate and tap on his Android phone over Wi-Fi: works, no remarks.
+
+
+## Feature 006 — Region hints instead of miss distance (2026-12-19)
+
+- **The product direction changed during Clarify, and that was the right moment.** The
+  first draft offered four distance variants for #11 (number only, ring for the latest
+  miss, fuzzy band, server-side buckets); the agent recommended the fuzzy band. Lukas
+  looked at Worldle and argued that on a visible globe any distance invites a ruler, and
+  proposed hierarchical hints (country → region → continent) that reward geography
+  knowledge instead. He also raised partial points for "right country" himself, while
+  answering an unrelated question (Q7). Nothing had been built, so nothing was thrown
+  away.
+- **Thinking through one concrete case found a subtle rule.** Lukas's Dakar/Abidjan
+  example showed that a hint must count unfound targets only; the agent added the row
+  "Senegal after Dakar is found → Western Africa". For stale hint colours (Q14) the
+  example showed that fading only the stale ones would leak which regions still hold a
+  target; Lukas picked "keep as said" and parked fading/temporary hints as #32.
+- **The agent committed with a red test.** A shell chain ran `mvn test | grep` and then
+  `git commit`; grep succeeded, so the commit ran although one test (a point in Anadyr's
+  estuary that the 1:50m data draws as sea) had failed. Caught in the output, fixed and
+  amended before anything was pushed. Afterwards every run wrote its log to a file and
+  checked the exit code before committing.
+- **Antimeridian and poles: the hand-written TopoJSON decoder was wrong at first, found
+  by a cross-check.** Natural Earth rings for Russia's Chukotka jump from 179° to -180°,
+  and Antarctica's ring runs around the pole — both fine on a sphere, wrong on JTS's flat
+  plane. A unit test caught Chukotka; a one-off comparison of 3,000 random points against
+  d3-geo (the frontend's spherical library) caught 13 points deep in Antarctica. After
+  unwrapping crossing rings and closing pole rings: 0 mismatches.
+- **Plan deviation, small:** `GeoPoint` and `Distance` moved from `game` to `geography`,
+  otherwise the two packages would have depended on each other (a package cycle). Not in
+  the plan; done as part of the build-wiring commit.
+- **Wording deviation, as in 005:** the spec's example "Paris — not found, right country
+  +25" would need the frontend to know the 25; the panel says "not found, right country"
+  and the score breakdown shows "1 city in the right country — 25 points" as sent.
+- **Existing data:** the local database was migrated by V4 before the hand check (52 old
+  misses back-filled as cold, sample cities got their countries) — a real run of the
+  back-fill against V3 data, beyond the Testcontainers test.
+- **Not measured: frame rate with fills.** The Browser pane throttled the page to about
+  one frame per second even when shown, so no fps number. Draw calls with a continent, a
+  region and a country filled: ~390 per frame (vs. ~8,000 for the old border polygons in
+  #12, and 29 in the 005 reveal). Left to Lukas's feel test; the merged-mesh fallback
+  from the plan is ready if it stutters.

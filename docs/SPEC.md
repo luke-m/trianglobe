@@ -11,8 +11,10 @@
 A daily geography puzzle. One trivia question defines a ranked set of 5 hidden city targets
 ("Locate the top 5 largest French-speaking cities"). The player taps a 3D globe: a tap within
 the bullseye radius of a target confirms it instantly, with its rank revealed ("Paris is
-correct — place 2 of 5!"). A miss consumes a guess and returns the distance to the closest
-*unfound* target, turning each round into a triangulation hunt. 8 guesses, 5 targets, one
+correct — place 2 of 5!"). A miss consumes a guess and names the most specific area — country,
+region or continent — it shares with an *unfound* target, turning each round into a
+hunt that rewards geography knowledge (spec 006; until 2026-12-19 a miss returned a
+distance). 8 guesses, 5 targets, one
 puzzle per day, 2–3 minute sessions.
 
 **Lineage / differentiation** (verified 2026-07-14 — no existing game combines all three):
@@ -30,10 +32,10 @@ is the point.
 - Question defines **5 ranked targets** (v1: cities only; data model uses generic named points for later expansion to countries, rivers, landmarks).
 - **8 guesses** for 5 targets (golf-style). Session ends when all targets are found or guesses run out.
 - **Hit:** tap within bullseye radius (default 50 km, tunable per puzzle) of an unfound target → instant confirmation + name + rank reveal. If the tap lies inside the bullseye of several unfound targets, the **closest** one is found (rank plays no part); the others stay unfound.
-- **Miss:** guess consumed; feedback = great-circle distance to the closest **unfound** target. No direction, no identity.
+- **Miss (amended 2026-12-19, spec 006):** guess consumed; feedback = the most specific area the tap shares with **any unfound** target: its **country**, else its **region**, else its **continent** (UN M49), else none ("cold"). The hint names the area, never the target. No distance, no direction. The globe colours the named area from cold to hot.
 - **End reveal:** all targets shown on the globe with the player's taps, per-target results, total score, and a Wordle-style emoji share text.
-- **Scoring v1 (tunable constants, refine via playtesting):** found target = 100 pts; unused guess = +25 pts; unfound target = 0. Max 575.
-- Questions are **manually authored** by the maintainer, each with a source note and an "as of" date to guarantee unambiguity (e.g. city proper vs. metro is fixed per question).
+- **Scoring v1 (tunable constants, refine via playtesting):** found target = 100 pts; unfound target whose country the player tapped with a miss = 25 pts (spec 006); other unfound target = 0; unused guess = +25 pts. Max 575.
+- Questions are **manually authored** by the maintainer, each with a source note and an "as of" date to guarantee unambiguity (e.g. city proper vs. metro is fixed per question). Every target stores its country. **Avoid questions whose targets all lie in one country** (e.g. "5 largest cities in Germany"): hints stop below country level, so every tap there would only say "Germany" (spec 006 Q3; a finer level may come later).
 
 **Parked (post-v1 backlog):** puzzle archive, leaderboards, rarity-weighted scoring, DE/EN
 i18n, non-city target types, "hidden theme" weekly special mode, multiplayer.
@@ -88,9 +90,9 @@ multi-module bounded contexts):
 
 - **Aggregate root: `PlaySession`.** Owns its `Guess` list and enforces every invariant: guess budget, no guesses after completion, matching only against unfound targets, one session per player per puzzle. The entire game rule set runs through `session.submitGuess(GeoPoint): GuessResult`.
 - **Value objects:** `GeoPoint`, `Distance`, `Score`, `BullseyeRadius`.
-- **Domain services:** pure scoring/distance functions (Haversine, closest-unfound-target).
+- **Domain services:** pure scoring/distance functions (Haversine, closest-unfound-target); the `geography` package answers where a point lies (country, M49 region and continent; JTS in memory, [ADR 005](adr/005-jts-point-in-country.md)).
 - **Thin application services:** load aggregate → delegate → save. Controllers and repositories are plumbing.
-- **Packages by domain, not by layer:** `game`, `content` (puzzles + admin), `player` (identity), `stats`.
+- **Packages by domain, not by layer:** `game`, `content` (puzzles + admin), `player` (identity), `stats`, `geography` (borders and UN M49 areas, no game rules).
 
 **Anemic-model check:** if a service method contains an `if` about game rules, the rule is in
 the wrong place — move it into the aggregate.
@@ -121,7 +123,8 @@ POST /api/sessions                    → start today's session: question text, 
                                         bullseye radius. NO coordinates.
 POST /api/sessions/{id}/guesses       body {lat, lng} →
                                         HIT  {target name, rank, points, remaining}
-                                      | MISS {distanceKm to closest unfound, remaining}
+                                      | MISS {hint: level, area name, area's country codes;
+                                              remaining}
 GET  /api/sessions/{id}/result        → full reveal + score breakdown (only when finished)
 GET  /api/puzzles/today/stats         → percentile, find rates (only after completion; cached)
 GET  /api/players/me                  → streak, history

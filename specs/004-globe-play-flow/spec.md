@@ -65,7 +65,7 @@ the demo that makes reviewers keep reading (SPEC §10).
    guesses left are updated from the response.
 7a. **Bullseye ring:** every drawn tap (hit or miss) shows a circle of the puzzle's
    bullseye radius (`bullseyeRadiusKm` from the start response) around the tap position.
-7b. **Distance ring:** every miss also shows a circle around the tap whose radius is the
+7b. **(Superseded by spec 006 on 2026-12-19: no distance ring; misses show region hints.)** **Distance ring:** every miss also shows a circle around the tap whose radius is the
    reported miss distance — the closest unfound city lies on it. Hit, miss and their
    rings are visually distinguishable; a simple style is enough (Q2/Q3).
 8. **Only server data:** the frontend shows only what the server returned. It never

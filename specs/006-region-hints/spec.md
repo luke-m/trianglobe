@@ -1,6 +1,6 @@
 # 006 — Region hints instead of miss distance
 
-**Status:** approved 2026-12-19; plan approved, tasks drafted
+**Status:** implemented 2026-12-19
 · **Milestone:** M2 · **Owner:** Lukas ·
 **Issues:** #11 (replaces its distance-based options), #20 (partial points move in here;
 tuning the numbers stays in #20 after a playtest), #30 (disputed borders), #32 (hint fading idea)
