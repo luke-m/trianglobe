@@ -1,4 +1,5 @@
 import { circle } from './circle'
+import type { Geometry, Position } from 'geojson'
 import { hitLabel } from './globeProps'
 import type { HintLevel, PlayedGuess, Result, Tap } from './types'
 
@@ -193,4 +194,41 @@ export function stripeNormal(center: Vec3): Vec3 {
 /** The fills the globe draws: none in the end reveal (AC 17). */
 export function fillsFor(guesses: PlayedGuess[], reveal: Result | undefined) {
   return new Map([...hintFillAreas(guesses, reveal)].map(([code, fill]) => [code, fill.level]))
+}
+
+/**
+ * A ring that crosses ±180° (Russia's mainland, Fiji) jumps from 179 to -179. globe.gl's
+ * polygon triangulation then takes a spherical path that blocks the page for seconds
+ * (3.5 s for Russia alone, measured). Continuing the longitudes past 180 instead keeps it
+ * on the fast planar path (0.15 s); on the globe the point is the same. Holes are shifted
+ * to sit next to their outer ring. Rings on one side of ±180° come back unchanged.
+ */
+export function unwrapAntimeridian<G extends Geometry>(geometry: G): G {
+  const unwrapPolygon = (rings: Position[][]): Position[][] => {
+    const unwrapped = rings.map(unwrapRing)
+    const anchor = unwrapped[0]?.[0]?.[0] ?? 0
+    return unwrapped.map((ring, i) => {
+      if (i === 0 || ring.length === 0) return ring
+      const shift = Math.round((anchor - ring[0][0]) / 360) * 360
+      return shift === 0 ? ring : ring.map(([lng, lat]) => [lng + shift, lat])
+    })
+  }
+  if (geometry.type === 'Polygon') return { ...geometry, coordinates: unwrapPolygon(geometry.coordinates) }
+  if (geometry.type === 'MultiPolygon') return { ...geometry, coordinates: geometry.coordinates.map(unwrapPolygon) }
+  return geometry
+}
+
+function unwrapRing(ring: Position[]): Position[] {
+  let shift = 0
+  let previous: number | undefined
+  let changed = false
+  const out = ring.map(([lng, lat]) => {
+    if (previous !== undefined && Math.abs(lng + shift - previous) > 180) {
+      shift += previous > lng + shift ? 360 : -360
+    }
+    previous = lng + shift
+    if (shift !== 0) changed = true
+    return [lng + shift, lat]
+  })
+  return changed ? out : ring
 }

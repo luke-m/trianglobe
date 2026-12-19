@@ -358,3 +358,18 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   region and a country filled: ~390 per frame (vs. ~8,000 for the old border polygons in
   #12, and 29 in the 005 reveal). Left to Lukas's feel test; the merged-mesh fallback
   from the plan is ready if it stutters.
+- **Lukas's playtest after the first "done" changed the hint visuals four times.** Fills
+  vanished on desert and flickered over Russia and East Africa (z-fighting); red read as
+  "wrong"; one global stripe direction fanned out visibly from Iraq; stripes were too
+  coarse; fills and labels hid the relief. See-through on hover was built and withdrawn
+  the same day, because touch devices have no hover — the agent had flagged that gap
+  only after building it. The concept question is now #33.
+- **The page froze for 7 s on load; the agent's first diagnosis was wrong.** It blamed
+  the finer triangulation from the flicker fix and measured only 73 ms in its own round
+  (Africa only). Lukas's round included Europe, and therefore Russia. A benchmark per
+  country showed resolution barely matters: Russia's mainland crosses ±180°, which sends
+  globe.gl's triangulation down a spherical path of 3.5 s. Unwrapping the ring (the same
+  fix the backend decoder needed for Chukotka) brought it to 0.15 s. Lesson: measure with
+  the player's data before naming a cause.
+- **The "?" in "Côte d'Ivoire" was not an encoding bug** but the globe's 3D label font,
+  which has no accented Latin letters; globe labels drop accents (AC 14a).

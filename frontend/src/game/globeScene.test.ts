@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe, withAlpha, HINT_LABEL_OPACITY } from './globeScene'
+import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe, unwrapAntimeridian, withAlpha, HINT_LABEL_OPACITY } from './globeScene'
+import type { MultiPolygon, Polygon } from 'geojson'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
@@ -226,5 +227,41 @@ describe('hint labels are translucent (spec 006 AC 14b)', () => {
   test('withAlpha turns a hex colour into a translucent one', () => {
     expect(withAlpha('#fb923c', 0.1)).toBe('rgba(251, 146, 60, 0.1)')
     expect(withAlpha('#ffffff', 1)).toBe('rgba(255, 255, 255, 1)')
+  })
+})
+
+describe('unwrapAntimeridian (a ring across ±180° would freeze the page for seconds)', () => {
+  test('a ring that jumps from 179 to -179 continues past 180 instead', () => {
+    const chukotka: Polygon = {
+      type: 'Polygon',
+      coordinates: [[[170, 60], [179, 62], [-179, 64], [-175, 66], [-179, 68], [175, 66], [170, 60]]],
+    }
+
+    expect(unwrapAntimeridian(chukotka).coordinates).toEqual(
+      [[[170, 60], [179, 62], [181, 64], [185, 66], [181, 68], [175, 66], [170, 60]]],
+    )
+  })
+
+  test('a hole stays next to its outer ring', () => {
+    const fiji: Polygon = {
+      type: 'Polygon',
+      coordinates: [
+        [[178, -18], [-178, -18], [-178, -16], [178, -16], [178, -18]],
+        [[-179.5, -17.5], [179.5, -17.5], [179.5, -16.5], [-179.5, -16.5], [-179.5, -17.5]],
+      ],
+    }
+
+    expect(unwrapAntimeridian(fiji).coordinates[1]).toEqual(
+      [[180.5, -17.5], [179.5, -17.5], [179.5, -16.5], [180.5, -16.5], [180.5, -17.5]],
+    )
+  })
+
+  test('rings that stay on one side are left alone, in multipolygons too', () => {
+    const france: MultiPolygon = {
+      type: 'MultiPolygon',
+      coordinates: [[[[2, 48], [3, 48], [3, 49], [2, 48]]], [[[-53, 4], [-52, 4], [-52, 5], [-53, 4]]]],
+    }
+
+    expect(unwrapAntimeridian(france)).toEqual(france)
   })
 })

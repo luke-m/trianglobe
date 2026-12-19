@@ -9,7 +9,8 @@ import {
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
 import {
-  areaCenter, FILL, hintFillAreas, playScene, revealScene, stripeNormal, type AreaFill, type Label, type Ring,
+  areaCenter, FILL, hintFillAreas, playScene, revealScene, stripeNormal, unwrapAntimeridian,
+  type AreaFill, type Label, type Ring,
 } from './globeScene'
 import { createTapGuard, type PointerSample } from './tapGuard'
 
@@ -148,7 +149,7 @@ function useFills(
         material = fillMaterial(fill.level, stripeNormal(areaCenter(features.flatMap(outerRingPoints))))
         materials.current.set(id, material)
       }
-      return features.map((f) => ({ geometry: f.geometry, material: material! }))
+      return features.map((f) => ({ geometry: unwrapAntimeridian(f.geometry), material: material! }))
     })
     // `areas` is fully described by `key`; recomputing on a new but equal map is the rebuild we avoid
     // eslint-disable-next-line react-hooks/exhaustive-deps
