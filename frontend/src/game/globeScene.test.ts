@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { COLOR, fillsFor, globeText, hintFills, playScene, revealScene } from './globeScene'
+import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe } from './globeScene'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
@@ -157,5 +157,55 @@ describe('globeText (spec 006 AC 14a: the globe font has no accented letters)', 
 
     expect(playScene([ci, montreal], undefined, 50, 5).labels.map((l) => l.text))
       .toEqual(["Cote d'Ivoire", 'Montreal — place 4 of 5'])
+  })
+})
+
+describe('hintFillAreas (spec 006 AC 14: every hinted area gets its own stripes)', () => {
+  const africa: PlayedGuess = {
+    seq: 1, lat: 0, lng: 37, result: 'MISS',
+    hint: { level: 'CONTINENT', areaName: 'Africa', countryCodes: ['384', '404', '686'] },
+  }
+  const westernAfrica: PlayedGuess = {
+    seq: 2, lat: 17, lng: -4, result: 'MISS',
+    hint: { level: 'REGION', areaName: 'Western Africa', countryCodes: ['384', '686'] },
+  }
+
+  test('each country belongs to the area of its hottest hint', () => {
+    expect(hintFillAreas([africa, westernAfrica])).toEqual(new Map([
+      ['384', { level: 'REGION', area: 'Western Africa' }],
+      ['404', { level: 'CONTINENT', area: 'Africa' }],
+      ['686', { level: 'REGION', area: 'Western Africa' }],
+    ]))
+  })
+
+  test('none in the reveal', () => {
+    expect(hintFillAreas([africa], { targets: [], score: {} } as unknown as Result)).toEqual(new Map())
+  })
+})
+
+describe('stripeNormal (stripes run straight through the middle of their area)', () => {
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+  test.each([[0, 0], [9, 17], [50, 10], [-30, 140], [89.9, 0]])('at %s, %s it lies flat on the globe there', (lat, lng) => {
+    const center = toGlobe(lat, lng)
+    const n = stripeNormal(center)
+
+    expect(Math.hypot(...n)).toBeCloseTo(1, 6)
+    // perpendicular to the centre: the stripe system's own "pole" is 90° away from the area
+    expect(dot(n, center)).toBeCloseTo(0, 6)
+  })
+
+  test('two areas get different stripe directions', () => {
+    const europe = stripeNormal(toGlobe(50, 10))
+    const africa = stripeNormal(toGlobe(5, 20))
+
+    expect(dot(europe, africa)).toBeLessThan(0.99)
+  })
+
+  test('areaCenter is the middle of the points on the sphere', () => {
+    const c = areaCenter([[-10, 0], [10, 0]])
+    expect(c[0]).toBeCloseTo(toGlobe(0, 0)[0], 6)
+    expect(c[1]).toBeCloseTo(toGlobe(0, 0)[1], 6)
+    expect(c[2]).toBeCloseTo(toGlobe(0, 0)[2], 6)
   })
 })

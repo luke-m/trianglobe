@@ -117,9 +117,13 @@ ADR-005.
 | `RevealPanel.tsx` | "Paris — not found, right country +25"; score line for right-country points (AC 19). Hint fills hidden in the reveal (AC 17) |
 
 **Colours (amended 2026-12-19 after Lukas's playtest):** NONE blue tap marker, no fill;
-CONTINENT yellow stripes; REGION orange stripes; COUNTRY solid dark orange (red read as
-"wrong guess"). Stripes come from a small shader: the pattern is computed from the surface
-position, so it needs no texture and turns with the globe. All fill materials draw with a
+CONTINENT yellow stripes; REGION light orange stripes; COUNTRY solid orange (red, and then
+a dark red-orange, both read as "wrong guess"). Stripes come from a small shader: the
+pattern is computed from the surface position, so it needs no texture and turns with the
+globe. Each hinted area has its own material whose stripe planes are perpendicular to the
+area's centre (stripe "pole" 90° away), so stripes run straight through the area; one
+global direction visibly fanned out from a point near Iraq. Fills keep their identity
+while the hints are unchanged, so the session reload on tab return rebuilds nothing. All fill materials draw with a
 depth offset and without writing depth, and caps are triangulated finer
 (`polygonCapCurvatureResolution`), so large areas no longer sink into the globe surface —
 the first version flickered (z-fighting) over Russia and East Africa. Globe labels drop

@@ -16,10 +16,10 @@ export const COLOR = {
    */
   hint: {
     NONE: '#60a5fa',
-    CONTINENT: '#facc15',
-    REGION: '#fb923c',
-    // dark orange, not red: red reads as "wrong", but the right country is good news
-    COUNTRY: '#ea580c',
+    CONTINENT: '#fde047',
+    REGION: '#fdba74',
+    // orange, never red: red reads as "wrong", but the right country is good news
+    COUNTRY: '#fb923c',
   } satisfies Record<HintLevel, string>,
   /** End reveal (spec 005 Q1): a target the player did not find. */
   unfound: '#f87171',
@@ -34,9 +34,9 @@ const BULLSEYE_RING_WIDTH = 3
  * stripes in their colour, so they show on desert too; the country as a solid fill.
  */
 export const FILL: Record<Exclude<HintLevel, 'NONE'>, { color: string; opacity: number; striped: boolean }> = {
-  CONTINENT: { color: '#facc15', opacity: 0.6, striped: true },
-  REGION: { color: '#fb923c', opacity: 0.7, striped: true },
-  COUNTRY: { color: '#c2410c', opacity: 0.55, striped: false },
+  CONTINENT: { color: '#fde047', opacity: 0.6, striped: true },
+  REGION: { color: '#fdba74', opacity: 0.75, striped: true },
+  COUNTRY: { color: '#f97316', opacity: 0.6, striped: false },
 }
 
 /**
@@ -112,19 +112,75 @@ export function revealScene(result: Result, bullseyeRadiusKm: number): Scene {
  * (Q14). Only what the server sent: the hint lists its own countries.
  */
 export function hintFills(guesses: PlayedGuess[]): Map<string, Exclude<HintLevel, 'NONE'>> {
-  const fills = new Map<string, Exclude<HintLevel, 'NONE'>>()
+  return new Map([...hintFillAreas(guesses)].map(([code, fill]) => [code, fill.level]))
+}
+
+export type AreaFill = { level: Exclude<HintLevel, 'NONE'>; area: string }
+
+/**
+ * Like hintFills, plus the area each country is marked for: the area of its hottest hint.
+ * Every area gets its own stripe direction, so neighbouring areas don't share one pattern.
+ * None in the end reveal (AC 17).
+ */
+export function hintFillAreas(guesses: PlayedGuess[], reveal?: Result): Map<string, AreaFill> {
+  const fills = new Map<string, AreaFill>()
+  if (reveal) return fills
   for (const g of guesses) {
     const level = g.hint?.level
     if (g.result !== 'MISS' || !level || level === 'NONE') continue
     for (const code of g.hint?.countryCodes ?? []) {
       const current = fills.get(code)
-      if (!current || HEAT[level] > HEAT[current]) fills.set(code, level)
+      if (!current || HEAT[level] > HEAT[current.level]) fills.set(code, { level, area: g.hint?.areaName ?? code })
     }
   }
   return fills
 }
 
+export type Vec3 = [number, number, number]
+
+const RAD = Math.PI / 180
+
+/** A point on the globe as a unit vector in the globe's own 3D frame (three-globe's polar2Cartesian). */
+export function toGlobe(lat: number, lng: number): Vec3 {
+  const phi = (90 - lat) * RAD
+  const theta = (90 - lng) * RAD
+  return [Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta)]
+}
+
+function normalize(v: Vec3): Vec3 {
+  const length = Math.hypot(...v)
+  return [v[0] / length, v[1] / length, v[2] / length]
+}
+
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+/** The middle of [lng, lat] points (GeoJSON order) on the sphere: their mean direction. */
+export function areaCenter(points: [number, number][]): Vec3 {
+  const sum: Vec3 = [0, 0, 0]
+  for (const [lng, lat] of points) {
+    const v = toGlobe(lat, lng)
+    sum[0] += v[0]; sum[1] += v[1]; sum[2] += v[2]
+  }
+  return normalize(sum)
+}
+
+/**
+ * Stripes are the cuts of parallel planes through the sphere, so they always circle some
+ * point. Choosing the planes' normal perpendicular to the area's centre puts that point
+ * 90° away from the area: there the stripes run nearly straight and parallel, at 45° to
+ * north (spec 006 AC 14, amended after Lukas's playtest showed stripes fanning out from Iraq).
+ */
+export function stripeNormal(center: Vec3): Vec3 {
+  const up: Vec3 = [0, 1, 0]
+  const eastRaw = cross(up, center)
+  const east = Math.hypot(...eastRaw) < 1e-6 ? [1, 0, 0] as Vec3 : normalize(eastRaw)
+  const north = cross(center, east)
+  return normalize([east[0] + north[0], east[1] + north[1], east[2] + north[2]])
+}
+
 /** The fills the globe draws: none in the end reveal (AC 17). */
 export function fillsFor(guesses: PlayedGuess[], reveal: Result | undefined) {
-  return reveal ? new Map<string, Exclude<HintLevel, 'NONE'>>() : hintFills(guesses)
+  return new Map([...hintFillAreas(guesses, reveal)].map(([code, fill]) => [code, fill.level]))
 }

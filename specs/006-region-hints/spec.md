@@ -96,11 +96,14 @@ numeric code the border data already uses.
 13. **Hint named (Q5):** each miss shows its hint in the guess list with the area's name
     ("Western Africa is right", "Cold").
 14. **Hint coloured (Q6, amended 2026-12-19 after Lukas's playtest):** the area of every
-    miss hint is marked on the globe on a cold → hot scale: continent yellow, region
-    orange, country dark orange — never red, which reads as "wrong". Continent and region
-    are **hatched** (parallel stripes in their colour), so they stay visible on desert and
-    other light ground; the country is a solid fill. No marking may flicker or break into
-    fragments while the globe moves. A cold miss shows its tap in a cold colour and marks
+    miss hint is marked on the globe on a cold → hot scale in light, warm colours:
+    continent yellow, region light orange, country orange — never red or a dark red-orange,
+    which reads as "wrong". Continent and region are **hatched** (stripes in their colour),
+    so they stay visible on desert and other light ground; the country is a solid fill.
+    Each hinted area has its own stripe direction, and within an area the stripes look
+    straight and parallel, not fanning out from a visible point. No marking may flicker or
+    break into fragments while the globe moves, and returning to the tab with unchanged
+    hints redraws nothing. A cold miss shows its tap in a cold colour and marks
     nothing. Where hints overlap, each country shows the hottest hint it ever got. Hints
     stay as they were said, also after the target behind them is found (Q14).
 14a. **Names on the globe (amended 2026-12-19):** labels on the globe show names without
