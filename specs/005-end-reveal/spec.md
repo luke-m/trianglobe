@@ -53,7 +53,8 @@ closes M2's "playable in the browser" goal (§9) before Lukas's playtest.
    and the score breakdown (AC 6, 7) open by themselves in a dialog (modal) over the
    globe. A close button (and the Escape key) closes it, and the globe with the reveal
    is fully usable again. A "Show result" button reopens it as often as the player
-   likes. A reload of a finished round opens it again (AC 8).
+   likes; it stays visible while the dialog is open, so the line it sits in never
+   shifts (Lukas, 2026-12-19). A reload of a finished round opens it again (AC 8).
 6. **Result list:** the dialog lists all targets in rank order, each with name, rank and
    whether it was found. Found targets also show which guess found them
    ("found with guess 3").

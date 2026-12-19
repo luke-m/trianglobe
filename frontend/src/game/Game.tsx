@@ -25,7 +25,7 @@ export function Game() {
         state={state}
         onRetry={retry}
         onRetryResult={retryResult}
-        onShowResult={result && resultClosed ? () => setResultClosed(false) : undefined}
+        onShowResult={result ? () => setResultClosed(false) : undefined}
       />
       {session && (
         <div className="min-h-0 w-full flex-1">

@@ -5,7 +5,7 @@ interface Props {
   state: PlayState
   onRetry: () => void
   onRetryResult: () => void
-  /** Set once the result dialog has been closed: reopens it (spec 005 AC 5a). */
+  /** Set once the result is in: (re)opens the result dialog. Always shown then, so the line never jumps (spec 005 AC 5a). */
   onShowResult?: () => void
 }
 

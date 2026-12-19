@@ -254,6 +254,8 @@ describe('end reveal (spec 005)', () => {
       url.endsWith('/result') ? json(200, result()) : json(200, session({ completed: true, guessesRemaining: 0 })))
     render(<Game />)
     await screen.findByRole('dialog', { name: /result/i })
+    // stays in place while the dialog is open, so the line above the globe never jumps
+    expect(screen.getByRole('button', { name: /show result/i })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /close/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
