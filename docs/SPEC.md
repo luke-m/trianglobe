@@ -148,10 +148,10 @@ endpoint (simple bucket per session).
 
 - **M0 — Walking skeleton (days):** repo, Spring Boot + React scaffold, Docker Compose, CI pipeline, health endpoint deployed to AWS via Terraform. *Deploy first, features second.*
 - **M1 — Domain core (w1–2):** puzzle/target schema + Flyway, `PlaySession` aggregate, guess endpoint, full domain test suite. Playable via Swagger UI.
-- **M2 — Globe frontend (w2–3):** react-globe.gl play flow, hit/miss feedback, end reveal, share text. First real playtest → tune scoring constants.
+- **M2 — Globe frontend (w2–3):** react-globe.gl play flow, hit/miss feedback, end reveal. First real playtest → tune scoring constants.
 - **M3 — Identity (w4):** anonymous JWT, account upgrade, streaks + history.
 - **M4 — Content & admin (w5):** admin CRUD + publish calendar + scheduled activation; author ~30 launch puzzles with source notes.
-- **M5 — Stats & polish (w6):** global stats + caching, README with architecture decisions, deployment hardening, public link.
+- **M5 — Stats & polish (w6):** global stats + caching, emoji share text (moved from M2 on 2026-12-19: no use before there are players), README with architecture decisions, deployment hardening, public link.
 
 Each milestone ends deployed and demonstrable. If time runs short, M5's stats can slip to
 v1.1 — nothing else can.
