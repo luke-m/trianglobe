@@ -1,5 +1,6 @@
 import { hitLabel } from './globeProps'
 import { found, type PlayState } from './playReducer'
+import { RevealPanel } from './RevealPanel'
 
 interface Props {
   state: PlayState
@@ -73,6 +74,7 @@ export function GamePanel({ state, onRetry, onRetryResult }: Props) {
           </span>
         )}
       </p>
+      {state.phase === 'finished' && state.result && <RevealPanel result={state.result} />}
     </section>
   )
 }
