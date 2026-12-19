@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Distance;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**

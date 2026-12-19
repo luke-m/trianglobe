@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.GeoPoint;
+
 /**
  * Immutable snapshot of one hidden answer point, as the game aggregate sees
  * it. The content package owns the persistent puzzle/target data (a separate

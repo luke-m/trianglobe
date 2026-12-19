@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Distance;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

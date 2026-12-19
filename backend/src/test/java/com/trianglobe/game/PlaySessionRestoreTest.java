@@ -1,5 +1,8 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.Distance;
+
 import java.util.ArrayList;
 import java.util.List;
 

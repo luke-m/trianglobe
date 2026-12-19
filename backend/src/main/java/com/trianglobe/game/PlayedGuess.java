@@ -1,5 +1,8 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.Distance;
+
 /**
  * A guess as the player experienced it, for redrawing the globe (spec 002
  * AC 16). A hit names only the target it found — a target that is found is

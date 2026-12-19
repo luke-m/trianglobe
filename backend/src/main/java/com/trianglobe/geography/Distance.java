@@ -1,4 +1,4 @@
-package com.trianglobe.game;
+package com.trianglobe.geography;
 
 /**
  * A non-negative great-circle distance. Value object; comparable so the

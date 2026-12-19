@@ -22,6 +22,9 @@ COPY backend/.mvn .mvn
 # only, so source edits don't re-download the world.
 RUN ./mvnw -q dependency:go-offline
 COPY backend/src src
+# ADR 005: the backend reads the globe's country borders; pom.xml copies them
+# from ../frontend/public/globe onto the classpath, so put the file there.
+COPY frontend/public/globe/countries-50m.json /frontend/public/globe/
 # The wiring: the static export (out/) becomes static resources inside the jar.
 COPY --from=frontend /build/out src/main/resources/static
 # Tests run in CI before any image is built; the image build just packages.

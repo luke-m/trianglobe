@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Distance;
+
 /**
  * Outcome of one submitted guess — a closed Hit/Miss union, the Java twin of
  * the guess table's hit-XOR-miss check constraint. A miss reveals only the

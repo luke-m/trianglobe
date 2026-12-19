@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.GeoPoint;
+
 import java.time.Clock;
 import java.util.UUID;
 

@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<springdoc.version>3.2.0</springdoc.version>
+		<jts.version>1.20.0</jts.version>
 	</properties>
 
 	<!-- Boot manages the testcontainers.version property but does not import the
@@ -94,6 +95,14 @@
 			<version>${springdoc.version}</version>
 		</dependency>
 
+		<!-- Point-in-country lookup for region hints (ADR 005): polygons, a spatial
+		     index and nearest-point distance, in memory. No transitive dependencies. -->
+		<dependency>
+			<groupId>org.locationtech.jts</groupId>
+			<artifactId>jts-core</artifactId>
+			<version>${jts.version}</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>
@@ -144,6 +153,34 @@
 							     jar so the app can report which build it is at runtime -->
 							<goal>build-info</goal>
 						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- ADR 005: the server judges taps by the SAME borders the globe draws.
+			     One source file in the frontend, copied onto the classpath here, so
+			     the two can never drift apart. The Dockerfile's backend stage copies
+			     the file to the same relative place. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>copy-globe-borders</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/geography</outputDirectory>
+							<resources>
+								<resource>
+									<directory>${project.basedir}/../frontend/public/globe</directory>
+									<includes>
+										<include>countries-50m.json</include>
+									</includes>
+								</resource>
+							</resources>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>

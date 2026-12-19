@@ -1,4 +1,4 @@
-package com.trianglobe.game;
+package com.trianglobe.geography;
 
 /**
  * A point on the globe in decimal degrees. Value object: immutable, equal by

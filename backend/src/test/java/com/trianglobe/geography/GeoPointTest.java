@@ -1,4 +1,4 @@
-package com.trianglobe.game;
+package com.trianglobe.geography;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Distance;
+
 /**
  * The hit zone around a target. Value object; SPEC §2 default is 50 km,
  * overridable per puzzle.

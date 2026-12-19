@@ -1,5 +1,8 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.Distance;
+
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
