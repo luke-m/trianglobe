@@ -11,14 +11,14 @@ function session(overrides: Partial<Session> = {}): Session {
 }
 
 const hitOne: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
-const missTwo: PlayedGuess = { seq: 2, lat: 10, lng: 10, result: 'MISS', distanceKm: 1234 }
+const missTwo: PlayedGuess = { seq: 2, lat: 10, lng: 10, result: 'MISS', hint: { level: 'NONE' } }
 
 function playing(overrides: Partial<Session> = {}): PlayState {
   return playReducer(initialState, { type: 'loaded', session: session(overrides) })
 }
 
 function answer(overrides: Partial<GuessAnswer>): GuessAnswer {
-  return { result: 'MISS', seq: 1, distanceKm: 500, guessesRemaining: 7, completed: false, ...overrides }
+  return { result: 'MISS', seq: 1, hint: { level: 'NONE' }, guessesRemaining: 7, completed: false, ...overrides }
 }
 
 describe('start and resume', () => {
@@ -79,7 +79,7 @@ describe('guessing', () => {
 
     const state = playReducer(submitting, {
       type: 'guessAnswered',
-      answer: answer({ result: 'HIT', seq: 1, targetName: 'Paris', rank: 2, points: 100, distanceKm: undefined }),
+      answer: answer({ result: 'HIT', seq: 1, targetName: 'Paris', rank: 2, points: 100, hint: undefined }),
     })
 
     if (state.phase !== 'playing') throw new Error(state.phase)
@@ -91,10 +91,10 @@ describe('guessing', () => {
   test('a MISS is drawn with its distance (AC 7)', () => {
     const submitting = playReducer(playing(), { type: 'tap', tap: { lat: 10, lng: 10 } })
 
-    const state = playReducer(submitting, { type: 'guessAnswered', answer: answer({ seq: 1, distanceKm: 1234 }) })
+    const state = playReducer(submitting, { type: 'guessAnswered', answer: answer({ seq: 1, hint: { level: 'NONE' } }) })
 
     if (state.phase !== 'playing') throw new Error(state.phase)
-    expect(state.session.guesses).toEqual([{ seq: 1, lat: 10, lng: 10, result: 'MISS', distanceKm: 1234 }])
+    expect(state.session.guesses).toEqual([{ seq: 1, lat: 10, lng: 10, result: 'MISS', hint: { level: 'NONE' } }])
     expect(found(state.session)).toBe(0)
   })
 
@@ -105,7 +105,7 @@ describe('guessing', () => {
     const state = playReducer(submitting, { type: 'guessAnswered', answer: sneaky })
 
     if (state.phase !== 'playing') throw new Error(state.phase)
-    expect(Object.keys(state.session.guesses[0]).sort()).toEqual(['distanceKm', 'lat', 'lng', 'result', 'seq'])
+    expect(Object.keys(state.session.guesses[0]).sort()).toEqual(['hint', 'lat', 'lng', 'result', 'seq'])
   })
 
   test('a seq gap marks the view stale and draws nothing (AC 10)', () => {

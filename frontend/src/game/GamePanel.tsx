@@ -1,4 +1,5 @@
-import { hitLabel } from './globeProps'
+import { hintText, hitLabel } from './globeProps'
+import { COLOR } from './globeScene'
 import { found, type PlayState } from './playReducer'
 
 interface Props {
@@ -50,8 +51,8 @@ export function GamePanel({ state, onRetry, onRetryResult, onShowResult }: Props
         </ul>
       )}
       {last?.result === 'MISS' && (
-        <p className="text-sm text-orange-300">
-          Last guess: {last.distanceKm?.toLocaleString('en')} km to the closest city not found yet.
+        <p className="text-sm" style={{ color: COLOR.hint[last.hint?.level ?? 'NONE'] }}>
+          Last guess: {hintText(last.hint)}
         </p>
       )}
       <p aria-live="polite" className="min-h-6 text-sm">

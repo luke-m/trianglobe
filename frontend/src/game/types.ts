@@ -17,7 +17,20 @@ export interface Session {
   guesses: PlayedGuess[]
 }
 
-/** PlayedGuessResponse: HIT carries targetName + rank, MISS carries distanceKm. */
+/** How close a miss came, from most to least specific (spec 006). */
+export type HintLevel = 'COUNTRY' | 'REGION' | 'CONTINENT' | 'NONE'
+
+/**
+ * HintResponse (spec 006 AC 12): the area a miss shares with an unfound target, and the
+ * countries (ISO numeric codes) that make it up. A cold hint carries only its level.
+ */
+export interface Hint {
+  level: HintLevel
+  areaName?: string
+  countryCodes?: string[]
+}
+
+/** PlayedGuessResponse: HIT carries targetName + rank, MISS carries a hint. */
 export interface PlayedGuess {
   seq: number
   lat: number
@@ -25,7 +38,7 @@ export interface PlayedGuess {
   result: Outcome
   targetName?: string
   rank?: number
-  distanceKm?: number
+  hint?: Hint
 }
 
 /** GuessResponse */
@@ -35,7 +48,7 @@ export interface GuessAnswer {
   targetName?: string
   rank?: number
   points?: number
-  distanceKm?: number
+  hint?: Hint
   guessesRemaining: number
   completed: boolean
 }
@@ -51,12 +64,16 @@ export interface Result {
     lng: number
     found: boolean
     foundByGuess?: number
+    /** Not found, but a miss landed in its country (spec 006 AC 19). */
+    rightCountry: boolean
   }[]
   guesses: PlayedGuess[]
   score: {
     targetsFound: number
+    targetsInRightCountry: number
     unusedGuesses: number
     pointsForTargets: number
+    pointsForRightCountry: number
     pointsForUnusedGuesses: number
     total: number
   }

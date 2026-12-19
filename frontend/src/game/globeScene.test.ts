@@ -1,9 +1,17 @@
 import { describe, expect, test } from 'vitest'
-import { COLOR, playScene, revealScene } from './globeScene'
+import { COLOR, fillsFor, hintFills, playScene, revealScene } from './globeScene'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
-const miss: PlayedGuess = { seq: 2, lat: 10, lng: 20, result: 'MISS', distanceKm: 900 }
+const miss: PlayedGuess = { seq: 2, lat: 10, lng: 20, result: 'MISS', hint: { level: 'NONE' } }
+const regionMiss: PlayedGuess = {
+  seq: 3, lat: 12.6, lng: -8.0, result: 'MISS',
+  hint: { level: 'REGION', areaName: 'Western Africa', countryCodes: ['384', '466', '686'] },
+}
+const countryMiss: PlayedGuess = {
+  seq: 4, lat: 14.5, lng: -16.0, result: 'MISS',
+  hint: { level: 'COUNTRY', areaName: 'Senegal', countryCodes: ['686'] },
+}
 
 describe('playScene (spec 004: what the globe draws during play)', () => {
   test('a hit gets a green bullseye ring and its name and rank', () => {
@@ -14,20 +22,34 @@ describe('playScene (spec 004: what the globe draws during play)', () => {
     expect(scene.labels).toEqual([{ lat: 48.85, lng: 2.35, text: 'Paris — place 2 of 5', color: COLOR.hit }])
   })
 
-  test('a miss gets a bullseye ring, a distance ring and its distance', () => {
-    const scene = playScene([miss], undefined, 50, 5)
+  test('a miss gets only its bullseye ring — no distance ring (spec 006 AC 15)', () => {
+    const scene = playScene([regionMiss], undefined, 50, 5)
 
-    expect(scene.rings.map((r) => [r.color, r.width])).toEqual([[COLOR.miss, 3], [COLOR.distance, 2]])
-    expect(scene.labels).toEqual([{ lat: 10, lng: 20, text: '900 km', color: COLOR.miss }])
+    expect(scene.rings.map((r) => [r.color, r.width])).toEqual([[COLOR.hint.REGION, 3]])
   })
 
-  test('the rings have the bullseye radius and the miss distance', () => {
-    const [bullseye, distance] = playScene([miss], undefined, 50, 5).rings
+  test('a miss is labelled with the area its hint names (spec 006 AC 13)', () => {
+    const scene = playScene([regionMiss, countryMiss], undefined, 50, 5)
+
+    expect(scene.labels).toEqual([
+      { lat: 12.6, lng: -8.0, text: 'Western Africa', color: COLOR.hint.REGION },
+      { lat: 14.5, lng: -16.0, text: 'Senegal', color: COLOR.hint.COUNTRY },
+    ])
+  })
+
+  test('a cold miss shows its tap in the cold colour (spec 006 AC 14)', () => {
+    const scene = playScene([miss], undefined, 50, 5)
+
+    expect(scene.rings[0].color).toBe(COLOR.hint.NONE)
+    expect(scene.labels).toEqual([{ lat: 10, lng: 20, text: 'Cold', color: COLOR.hint.NONE }])
+  })
+
+  test('the bullseye ring has the bullseye radius', () => {
+    const [bullseye] = playScene([miss], undefined, 50, 5).rings
     const north = (ring: { points: { lat: number }[] }) => Math.max(...ring.points.map((p) => p.lat))
 
     // 1° of latitude is ~111.2 km
     expect(north(bullseye) - 10).toBeCloseTo(50 / 111.2, 1)
-    expect(north(distance) - 10).toBeCloseTo(900 / 111.2, 0)
   })
 
   test('a tap in flight gets a pending ring and a placeholder label', () => {
@@ -43,11 +65,11 @@ const result: Result = {
   sessionId: 7,
   questionText: 'Largest French-speaking cities?',
   targets: [
-    { name: 'Kinshasa', rank: 1, lat: -4.32, lng: 15.31, found: false },
-    { name: 'Paris', rank: 2, lat: 48.86, lng: 2.35, found: true, foundByGuess: 1 },
+    { name: 'Kinshasa', rank: 1, lat: -4.32, lng: 15.31, found: false, rightCountry: false },
+    { name: 'Paris', rank: 2, lat: 48.86, lng: 2.35, found: true, foundByGuess: 1, rightCountry: false },
   ],
   guesses: [hit, miss],
-  score: { targetsFound: 1, unusedGuesses: 0, pointsForTargets: 100, pointsForUnusedGuesses: 0, total: 100 },
+  score: { targetsFound: 1, targetsInRightCountry: 0, unusedGuesses: 0, pointsForTargets: 100, pointsForRightCountry: 0, pointsForUnusedGuesses: 0, total: 100 },
 }
 
 describe('revealScene (spec 005: the end reveal)', () => {
@@ -87,5 +109,33 @@ describe('revealScene (spec 005: the end reveal)', () => {
     const empty: Result = { ...result, targets: [], guesses: [] }
 
     expect(revealScene(empty, 50)).toEqual({ rings: [], labels: [] })
+  })
+})
+
+describe('hintFills (spec 006 AC 14: the hinted areas on the globe)', () => {
+  test('every country of a hinted area is filled at that level', () => {
+    expect(hintFills([regionMiss])).toEqual(new Map([['384', 'REGION'], ['466', 'REGION'], ['686', 'REGION']]))
+  })
+
+  test('where hints overlap, each country keeps the hottest one, in any order', () => {
+    const expected = new Map([['384', 'REGION'], ['466', 'REGION'], ['686', 'COUNTRY']])
+
+    expect(hintFills([regionMiss, countryMiss])).toEqual(expected)
+    expect(hintFills([countryMiss, regionMiss])).toEqual(expected)
+  })
+
+  test('cold misses and hits fill nothing', () => {
+    expect(hintFills([hit, miss])).toEqual(new Map())
+  })
+
+  test('hints stay as they were given, also after a later hit (Q14)', () => {
+    const later: PlayedGuess = { seq: 5, lat: 14.7, lng: -17.4, result: 'HIT', targetName: 'Dakar', rank: 1 }
+
+    expect(hintFills([countryMiss, later]).get('686')).toBe('COUNTRY')
+  })
+
+  test('the end reveal shows no hint fills (AC 17)', () => {
+    expect(fillsFor([regionMiss], result)).toEqual(new Map())
+    expect(fillsFor([regionMiss], undefined).size).toBe(3)
   })
 })

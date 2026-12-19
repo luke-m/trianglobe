@@ -6,10 +6,13 @@ import type { Feature, Geometry } from 'geojson'
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
-import { playScene, revealScene, type Label, type Ring } from './globeScene'
+import { FILL, fillsFor, playScene, revealScene, type Label, type Ring } from './globeScene'
 import { createTapGuard, type PointerSample } from './tapGuard'
 
 const BORDER_COLOR = '#e2e8f0'
+
+/** Hint fills lie on the surface, under the border lines (spec 006 AC 14). */
+const FILL_ALTITUDE = 0.001
 
 /** Border lines sit just above the surface so the texture never hides them. */
 const BORDER_ALTITUDE = 0.002
@@ -24,7 +27,7 @@ const MAX_PIXEL_RATIO = 1.5
 const IDLE_BEFORE_PAUSE_MS = 1500
 
 /**
- * The 3D globe (spec 004 AC 6, 7, 7a, 7b, 12a, 13; the end reveal of spec 005). It only draws what it is given and
+ * The 3D globe (spec 004 AC 6, 7, 7a, 12a, 13; the end reveal of spec 005; the hint fills of spec 006). It only draws what it is given and
  * reports taps; every answer comes from the server via the play flow. Checked by hand
  * (jsdom has no WebGL); what counts as a tap is unit-tested in tapGuard.
  */
@@ -41,11 +44,20 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
     [reveal, guesses, pendingTap, bullseyeRadiusKm, targetCount],
   )
 
+  // Only the hinted countries become polygons — at most a continent (~60), never all 241,
+  // which is what made the polygon layer slow for the borders (#12).
+  const fills = useMemo(() => {
+    const levels = fillsFor(guesses, reveal)
+    return countries
+      .filter((f) => f.id !== undefined && levels.has(String(f.id)))
+      .map((f) => ({ geometry: f.geometry, color: FILL[levels.get(String(f.id))!] }))
+  }, [countries, guesses, reveal])
+
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
   const borders = useBorders(globe, ready, countries)
   useCappedPixelRatio(globe, ready)
-  useEffect(() => wake(), [rings, labels, borders, size, ready, wake])
+  useEffect(() => wake(), [rings, labels, fills, borders, size, ready, wake])
   useTaps(globe, container, interactive, onTap)
 
   return (
@@ -61,6 +73,13 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           backgroundColor="rgba(0,0,0,0)"
           globeImageUrl="/globe/earth-blue-marble.jpg"
           atmosphereColor="#93c5fd"
+          polygonsData={fills}
+          polygonGeoJsonGeometry="geometry"
+          polygonCapColor={(f: object) => (f as { color: string }).color}
+          polygonSideColor={() => 'rgba(0,0,0,0)'}
+          polygonStrokeColor={() => false}
+          polygonAltitude={FILL_ALTITUDE}
+          polygonsTransitionDuration={0}
           pathsData={rings}
           pathPoints="points"
           pathPointLat="lat"

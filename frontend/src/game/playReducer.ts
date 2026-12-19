@@ -5,7 +5,7 @@ import type { GuessAnswer, PlayedGuess, Result, Session, Tap } from './types'
  * loading → noPuzzle | error | playing ⇄ submitting → finished.
  *
  * Server-authoritative (AC 8): the state holds only fields the server sent, copied
- * explicitly — it never computes a hit, a distance or a score.
+ * explicitly — it never computes a hit, a hint or a score.
  */
 export interface SessionView {
   sessionId: number
@@ -115,5 +115,5 @@ function answered(state: PlayState, answer: GuessAnswer): PlayState {
 function copyGuess(g: PlayedGuess): PlayedGuess {
   return g.result === 'HIT'
     ? { seq: g.seq, lat: g.lat, lng: g.lng, result: 'HIT', targetName: g.targetName, rank: g.rank }
-    : { seq: g.seq, lat: g.lat, lng: g.lng, result: 'MISS', distanceKm: g.distanceKm }
+    : { seq: g.seq, lat: g.lat, lng: g.lng, result: 'MISS', hint: g.hint }
 }

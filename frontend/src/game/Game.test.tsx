@@ -12,7 +12,7 @@ vi.mock('./LazyGlobe', () => ({
       <button disabled={!interactive} onClick={() => onTap({ lat: 48.85, lng: 2.35 })}>tap globe</button>
       <ul aria-label="markers">
         {guesses.map((g) => (
-          <li key={g.seq}>{g.result} {g.targetName ?? g.distanceKm} r{bullseyeRadiusKm}</li>
+          <li key={g.seq}>{g.result} {g.targetName ?? g.hint?.level} r{bullseyeRadiusKm}</li>
         ))}
       </ul>
       <p>{reveal ? `globe reveal: ${reveal.targets.map((t) => t.name).join(', ')}` : 'globe: no reveal'}</p>
@@ -39,11 +39,11 @@ const session = (overrides = {}) => ({
 const result = (overrides = {}) => ({
   sessionId: 7, questionText: 'Largest French-speaking cities?',
   targets: [
-    { name: 'Kinshasa', rank: 1, lat: -4.32, lng: 15.31, found: false },
-    { name: 'Paris', rank: 2, lat: 48.86, lng: 2.35, found: true, foundByGuess: 1 },
+    { name: 'Kinshasa', rank: 1, lat: -4.32, lng: 15.31, found: false, rightCountry: false },
+    { name: 'Paris', rank: 2, lat: 48.86, lng: 2.35, found: true, foundByGuess: 1, rightCountry: false },
   ],
   guesses: [],
-  score: { targetsFound: 1, unusedGuesses: 0, pointsForTargets: 100, pointsForUnusedGuesses: 0, total: 100 },
+  score: { targetsFound: 1, targetsInRightCountry: 0, unusedGuesses: 0, pointsForTargets: 100, pointsForRightCountry: 0, pointsForUnusedGuesses: 0, total: 100 },
   ...overrides,
 })
 const callsTo = (fragment: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(fragment))
@@ -63,14 +63,14 @@ test('a resumed session redraws its guesses (AC 3)', async () => {
     guessesRemaining: 6,
     guesses: [
       { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 },
-      { seq: 2, lat: 0, lng: 0, result: 'MISS', distanceKm: 900 },
+      { seq: 2, lat: 0, lng: 0, result: 'MISS', hint: { level: 'NONE' } },
     ],
   })))
 
   render(<Game />)
 
   expect(await screen.findByText(/HIT Paris r50/)).toBeInTheDocument()
-  expect(screen.getByText(/MISS 900 r50/)).toBeInTheDocument()
+  expect(screen.getByText(/MISS NONE r50/)).toBeInTheDocument()
   expect(screen.getByText(/1 of 5 found/i)).toBeInTheDocument()
   expect(screen.getByText(/6 guesses left/i)).toBeInTheDocument()
 })
@@ -98,7 +98,8 @@ test('server down shows an error; retry loads the session (AC 5)', async () => {
 test('hit, miss, finish: labels, counters, and the result is fetched (AC 6, 7, 12)', async () => {
   const answers = [
     { result: 'HIT', seq: 1, targetName: 'Paris', rank: 2, points: 100, guessesRemaining: 1, completed: false },
-    { result: 'MISS', seq: 2, distanceKm: 1234, guessesRemaining: 0, completed: true },
+    { result: 'MISS', seq: 2, hint: { level: 'REGION', areaName: 'Western Africa', countryCodes: ['466'] },
+      guessesRemaining: 0, completed: true },
   ]
   fetchMock.mockImplementation((url: string) => {
     if (url.endsWith('/guesses')) return json(200, answers.shift())
@@ -113,8 +114,8 @@ test('hit, miss, finish: labels, counters, and the result is fetched (AC 6, 7, 1
   expect(screen.getByText(/1 of 5 found/i)).toBeInTheDocument()
 
   await userEvent.click(globe)
-  expect(await screen.findByText(/MISS 1234/)).toBeInTheDocument()
-  expect(screen.getByText(/last guess: 1,234 km/i)).toBeInTheDocument()
+  expect(await screen.findByText(/MISS REGION/)).toBeInTheDocument()
+  expect(screen.getByText(/last guess: Western Africa is right/i)).toBeInTheDocument()
   expect(await screen.findByText(/out of guesses/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'tap globe' })).toBeDisabled()
   await waitFor(() => expect(callsTo('/result')).toHaveLength(1))
@@ -133,11 +134,11 @@ test('a second tap while a guess is in flight sends nothing (AC 9)', async () =>
 
   expect(callsTo('/guesses')).toHaveLength(1)
   await act(async () => answer(new Response(JSON.stringify(
-    { result: 'MISS', seq: 1, distanceKm: 10, guessesRemaining: 7, completed: false }), { status: 200 })))
+    { result: 'MISS', seq: 1, hint: { level: 'NONE' }, guessesRemaining: 7, completed: false }), { status: 200 })))
 })
 
 test('a 409 on a guess reloads the session and redraws (AC 10)', async () => {
-  const otherTab = { seq: 1, lat: 1, lng: 1, result: 'MISS', distanceKm: 77 }
+  const otherTab = { seq: 1, lat: 1, lng: 1, result: 'MISS', hint: { level: 'NONE' } }
   let starts = 0
   fetchMock.mockImplementation((url: string) => {
     if (url.endsWith('/guesses')) return json(409)
@@ -148,7 +149,7 @@ test('a 409 on a guess reloads the session and redraws (AC 10)', async () => {
 
   await userEvent.click(await screen.findByRole('button', { name: 'tap globe' }))
 
-  expect(await screen.findByText(/MISS 77/)).toBeInTheDocument()
+  expect(await screen.findByText(/MISS NONE/)).toBeInTheDocument()
   expect(screen.getByText(/7 guesses left/i)).toBeInTheDocument()
 })
 
@@ -157,12 +158,12 @@ test('the tab becoming visible again reloads the session (AC 10a)', async () => 
   render(<Game />)
   await screen.findByText('Largest French-speaking cities?')
   fetchMock.mockImplementation(() => json(200, session({
-    guessesRemaining: 7, guesses: [{ seq: 1, lat: 1, lng: 1, result: 'MISS', distanceKm: 55 }],
+    guessesRemaining: 7, guesses: [{ seq: 1, lat: 1, lng: 1, result: 'MISS', hint: { level: 'NONE' } }],
   })))
 
   act(() => document.dispatchEvent(new Event('visibilitychange')))
 
-  expect(await screen.findByText(/MISS 55/)).toBeInTheDocument()
+  expect(await screen.findByText(/MISS NONE/)).toBeInTheDocument()
 })
 
 test('a failed guess shows an error, draws nothing and allows another tap (AC 11)', async () => {
@@ -207,7 +208,7 @@ describe('end reveal (spec 005)', () => {
   test('once the round ends, the globe and the panel show every city and the score (AC 1, 6, 7)', async () => {
     fetchMock.mockImplementation((url: string) => {
       if (url.endsWith('/guesses')) {
-        return json(200, { result: 'MISS', seq: 1, distanceKm: 300, guessesRemaining: 0, completed: true })
+        return json(200, { result: 'MISS', seq: 1, hint: { level: 'NONE' }, guessesRemaining: 0, completed: true })
       }
       if (url.endsWith('/result')) return json(200, result())
       return json(201, session({ guessesRemaining: 1 }))
