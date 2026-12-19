@@ -14,8 +14,12 @@ public record Reveal(List<RevealedTarget> targets, List<PlayedGuess> guesses, Sc
 		guesses = List.copyOf(guesses);
 	}
 
-	/** A target with the number of the guess that found it; null if never found. */
-	public record RevealedTarget(Target target, Integer foundByGuess) {
+	/**
+	 * A target with the number of the guess that found it (null if never
+	 * found), and whether a miss landed in its country while it stayed unfound
+	 * (partial points, spec 006 AC 18).
+	 */
+	public record RevealedTarget(Target target, Integer foundByGuess, boolean rightCountry) {
 
 		public boolean isFound() {
 			return foundByGuess != null;

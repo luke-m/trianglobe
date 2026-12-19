@@ -1,5 +1,6 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Atlas;
 import com.trianglobe.geography.GeoPoint;
 
 import java.time.Clock;
@@ -24,12 +25,14 @@ public class GuessService {
 	private final PlaySessionStore sessions;
 	private final PublishedPuzzles puzzles;
 	private final Clock clock;
+	private final Atlas atlas;
 
-	GuessService(Players players, PlaySessionStore sessions, PublishedPuzzles puzzles, Clock clock) {
+	GuessService(Players players, PlaySessionStore sessions, PublishedPuzzles puzzles, Clock clock, Atlas atlas) {
 		this.players = players;
 		this.sessions = sessions;
 		this.puzzles = puzzles;
 		this.clock = clock;
+		this.atlas = atlas;
 	}
 
 	/**
@@ -47,8 +50,9 @@ public class GuessService {
 		// the foreign key guarantees the puzzle exists while the session does
 		PublishedPuzzle puzzle = puzzles.byId(puzzleId).orElseThrow();
 
-		PlaySession session = PlaySessionFactory.restore(puzzle, sessions.guessesOf(sessionId));
-		GuessResult result = session.submitGuess(point);
+		PlaySession session = PlaySessionFactory.restore(puzzle, sessions.guessesOf(sessionId), atlas);
+		// where the tap lies is a lookup, not a rule: the aggregate decides what it means
+		GuessResult result = session.submitGuess(point, atlas.placeOf(point));
 
 		sessions.append(sessionId, session.guesses().getLast());
 		if (session.isCompleted()) {

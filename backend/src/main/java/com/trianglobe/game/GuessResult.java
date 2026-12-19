@@ -1,12 +1,10 @@
 package com.trianglobe.game;
 
-import com.trianglobe.geography.Distance;
-
 /**
  * Outcome of one submitted guess — a closed Hit/Miss union, the Java twin of
- * the guess table's hit-XOR-miss check constraint. A miss reveals only the
- * distance to the closest unfound target: no direction, no identity
- * (server-authoritative, SPEC §2).
+ * the guess table's hit-XOR-miss check constraint. A miss reveals only a hint:
+ * an area, no distance, no direction, no identity (server-authoritative,
+ * spec 006).
  */
 public sealed interface GuessResult {
 
@@ -18,6 +16,6 @@ public sealed interface GuessResult {
 	}
 
 	/** Tap missed every unfound target. */
-	record Miss(int seq, Distance toClosestUnfound, int guessesRemaining) implements GuessResult {
+	record Miss(int seq, Hint hint, int guessesRemaining) implements GuessResult {
 	}
 }

@@ -47,7 +47,7 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 
 	/** Fields of one earlier guess in the history (spec 002 AC 16). */
 	private static final Set<String> HISTORY_FIELDS = Set.of(
-			"seq", "lat", "lng", "result", "targetName", "rank", "distanceKm");
+			"seq", "lat", "lng", "result", "targetName", "rank", "hint", "level");
 
 	@Autowired
 	private MockMvc mvc;
@@ -203,7 +203,7 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 		long sessionId = json.readTree(start(device).andReturn().getResponse().getContentAsString())
 				.get("sessionId").asLong();
 		for (int seq = 1; seq <= PlaySession.GUESS_BUDGET; seq++) {
-			jdbc.sql("insert into guess (session_id, seq, lat, lng, distance_km) values (?, ?, -60, -150, 9000)")
+			jdbc.sql("insert into guess (session_id, seq, lat, lng, distance_km, hint_level) values (?, ?, -60, -150, 9000, 'NONE')")
 					.params(sessionId, seq).update();
 		}
 
@@ -277,13 +277,14 @@ class StartSessionEndpointTest extends PostgresIntegrationTest {
 				.andExpect(jsonPath("$.guesses[0].lat").value(-60.0))
 				.andExpect(jsonPath("$.guesses[0].lng").value(-150.0))
 				.andExpect(jsonPath("$.guesses[0].result").value("MISS"))
-				.andExpect(jsonPath("$.guesses[0].distanceKm").isNumber())
+				.andExpect(jsonPath("$.guesses[0].hint.level").value("NONE"))
+				.andExpect(jsonPath("$.guesses[0].distanceKm").doesNotExist())
 				.andExpect(jsonPath("$.guesses[0].targetName").doesNotExist())
 				.andExpect(jsonPath("$.guesses[1].seq").value(2))
 				.andExpect(jsonPath("$.guesses[1].result").value("HIT"))
 				.andExpect(jsonPath("$.guesses[1].targetName").value("Kinshasa"))
 				.andExpect(jsonPath("$.guesses[1].rank").value(2))
-				.andExpect(jsonPath("$.guesses[1].distanceKm").doesNotExist())
+				.andExpect(jsonPath("$.guesses[1].hint").doesNotExist())
 				.andExpect(jsonPath("$.guesses[2].seq").value(3))
 				.andReturn().getResponse().getContentAsString();
 

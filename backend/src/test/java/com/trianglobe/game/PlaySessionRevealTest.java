@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Place;
+
 import com.trianglobe.geography.GeoPoint;
 
 import java.util.List;
@@ -19,11 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PlaySessionRevealTest {
 
-	private static final Target PARIS = new Target(1L, "Paris", new GeoPoint(48.8566, 2.3522), 1);
-	private static final Target MONTREAL = new Target(2L, "Montreal", new GeoPoint(45.5017, -73.5673), 2);
-	private static final Target KINSHASA = new Target(3L, "Kinshasa", new GeoPoint(-4.4419, 15.2663), 3);
-	private static final Target ABIDJAN = new Target(4L, "Abidjan", new GeoPoint(5.3600, -4.0083), 4);
-	private static final Target CASABLANCA = new Target(5L, "Casablanca", new GeoPoint(33.5731, -7.5898), 5);
+	private static final Target PARIS = new Target(1L, "Paris", new GeoPoint(48.8566, 2.3522), 1, Place.NOWHERE);
+	private static final Target MONTREAL = new Target(2L, "Montreal", new GeoPoint(45.5017, -73.5673), 2, Place.NOWHERE);
+	private static final Target KINSHASA = new Target(3L, "Kinshasa", new GeoPoint(-4.4419, 15.2663), 3, Place.NOWHERE);
+	private static final Target ABIDJAN = new Target(4L, "Abidjan", new GeoPoint(5.3600, -4.0083), 4, Place.NOWHERE);
+	private static final Target CASABLANCA = new Target(5L, "Casablanca", new GeoPoint(33.5731, -7.5898), 5, Place.NOWHERE);
 
 	private static final List<Target> TARGETS =
 			List.of(PARIS, MONTREAL, KINSHASA, ABIDJAN, CASABLANCA);
@@ -40,7 +42,7 @@ class PlaySessionRevealTest {
 	@Test
 	void allFoundWithThreeLeftIsTheMaximum() {
 		PlaySession session = newSession();
-		TARGETS.forEach(target -> session.submitGuess(target.location()));
+		TARGETS.forEach(target -> session.submitGuess(target.location(), Place.NOWHERE));
 
 		ScoreBreakdown breakdown = session.scoreBreakdown();
 
@@ -55,10 +57,10 @@ class PlaySessionRevealTest {
 	@Test
 	void budgetSpentWithTwoFoundEarnsNoBonus() {
 		PlaySession session = newSession();
-		session.submitGuess(PARIS.location());
-		session.submitGuess(MONTREAL.location());
+		session.submitGuess(PARIS.location(), Place.NOWHERE);
+		session.submitGuess(MONTREAL.location(), Place.NOWHERE);
 		for (int i = 0; i < 6; i++) {
-			session.submitGuess(MARSEILLE);
+			session.submitGuess(MARSEILLE, Place.NOWHERE);
 		}
 
 		ScoreBreakdown breakdown = session.scoreBreakdown();
@@ -72,9 +74,9 @@ class PlaySessionRevealTest {
 	void allFoundOnTheEighthGuessEarnsNoBonus() {
 		PlaySession session = newSession();
 		for (int i = 0; i < 3; i++) {
-			session.submitGuess(MARSEILLE);
+			session.submitGuess(MARSEILLE, Place.NOWHERE);
 		}
-		TARGETS.forEach(target -> session.submitGuess(target.location()));
+		TARGETS.forEach(target -> session.submitGuess(target.location(), Place.NOWHERE));
 
 		assertEquals(new Score(500), session.scoreBreakdown().total());
 	}
@@ -82,7 +84,7 @@ class PlaySessionRevealTest {
 	@Test
 	void breakdownIsNotAvailableWhileRunning() {
 		PlaySession session = newSession();
-		session.submitGuess(PARIS.location());
+		session.submitGuess(PARIS.location(), Place.NOWHERE);
 
 		assertThrows(SessionNotFinishedException.class, session::scoreBreakdown);
 	}
@@ -92,7 +94,7 @@ class PlaySessionRevealTest {
 	@Test
 	void revealIsRefusedWhileTheSessionIsRunning() {
 		PlaySession session = newSession();
-		session.submitGuess(PARIS.location());
+		session.submitGuess(PARIS.location(), Place.NOWHERE);
 
 		assertThrows(SessionNotFinishedException.class, session::reveal);
 	}
@@ -105,11 +107,11 @@ class PlaySessionRevealTest {
 	@Test
 	void revealShowsEveryTargetWhichGuessFoundItEveryGuessAndTheScore() {
 		PlaySession session = newSession();
-		session.submitGuess(MONTREAL.location());   // 1: hit Montreal
-		session.submitGuess(MARSEILLE);             // 2: miss
-		session.submitGuess(PARIS.location());      // 3: hit Paris
+		session.submitGuess(MONTREAL.location(), Place.NOWHERE);   // 1: hit Montreal
+		session.submitGuess(MARSEILLE, Place.NOWHERE);             // 2: miss
+		session.submitGuess(PARIS.location(), Place.NOWHERE);      // 3: hit Paris
 		for (int i = 0; i < 5; i++) {
-			session.submitGuess(MARSEILLE);          // 4–8: misses
+			session.submitGuess(MARSEILLE, Place.NOWHERE);          // 4–8: misses
 		}
 
 		Reveal reveal = session.reveal();
@@ -136,8 +138,8 @@ class PlaySessionRevealTest {
 	@Test
 	void historyListsEachGuessWithItsOutcomeInOrder() {
 		PlaySession session = newSession();
-		session.submitGuess(MARSEILLE);
-		session.submitGuess(KINSHASA.location());
+		session.submitGuess(MARSEILLE, Place.NOWHERE);
+		session.submitGuess(KINSHASA.location(), Place.NOWHERE);
 
 		List<PlayedGuess> history = session.history();
 
@@ -145,7 +147,8 @@ class PlaySessionRevealTest {
 		PlayedGuess.Miss miss = assertInstanceOf(PlayedGuess.Miss.class, history.get(0));
 		assertEquals(1, miss.seq());
 		assertEquals(MARSEILLE, miss.point());
-		assertEquals(MARSEILLE.distanceTo(PARIS.location()), miss.toClosestUnfound());
+		assertEquals(Hint.COLD, miss.hint());
+		assertEquals(MARSEILLE.distanceTo(PARIS.location()), session.guesses().get(0).distanceToClosestUnfound());
 
 		PlayedGuess.Hit hit = assertInstanceOf(PlayedGuess.Hit.class, history.get(1));
 		assertEquals(2, hit.seq());
@@ -156,8 +159,8 @@ class PlaySessionRevealTest {
 	@Test
 	void historyOfARestoredSessionMatchesTheOriginal() {
 		PlaySession original = newSession();
-		original.submitGuess(ABIDJAN.location());
-		original.submitGuess(MARSEILLE);
+		original.submitGuess(ABIDJAN.location(), Place.NOWHERE);
+		original.submitGuess(MARSEILLE, Place.NOWHERE);
 
 		PlaySession restored = PlaySession.restore(TARGETS, BullseyeRadius.DEFAULT, original.guesses());
 
@@ -170,7 +173,7 @@ class PlaySessionRevealTest {
 	void guessResultsCarryTheNumberOfTheStoredGuess() {
 		PlaySession session = newSession();
 
-		assertEquals(1, session.submitGuess(MARSEILLE).seq());
-		assertEquals(2, session.submitGuess(PARIS.location()).seq());
+		assertEquals(1, session.submitGuess(MARSEILLE, Place.NOWHERE).seq());
+		assertEquals(2, session.submitGuess(PARIS.location(), Place.NOWHERE).seq());
 	}
 }

@@ -1,13 +1,16 @@
 package com.trianglobe.game;
 
-import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.CountryCode;
 import com.trianglobe.geography.Distance;
+import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.Place;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -43,8 +46,8 @@ public class PlaySession {
 	 * have produced — a ninth guess, a target found twice, a hit on a foreign
 	 * target — fails loudly here instead of turning into wrong game behaviour.
 	 *
-	 * <p>Stored miss distances are taken as recorded, not recomputed: they are
-	 * what the player was shown.
+	 * <p>Stored hints are taken as recorded, not recomputed: they are what the
+	 * player was shown, even if border data changes later (spec 006 AC 9).
 	 */
 	public static PlaySession restore(List<Target> targets, BullseyeRadius bullseyeRadius, List<Guess> storedGuesses) {
 		PlaySession session = new PlaySession(targets, bullseyeRadius);
@@ -99,7 +102,8 @@ public class PlaySession {
 	}
 
 	/**
-	 * Final score (SPEC §2): 100 per found target, 25 per unused guess. Only
+	 * Final score (SPEC §2, spec 006): 100 per found target, 25 per unfound
+	 * target whose country a miss landed in, 25 per unused guess. Only
 	 * available once the session is over — the Java twin of play_session's
 	 * session_score_iff_completed constraint, which says a score exists
 	 * exactly when completed_at does.
@@ -118,7 +122,7 @@ public class PlaySession {
 		}
 		// the budget ending needs no special case: spending every guess
 		// leaves zero unused ones, so the bonus collapses to zero by itself
-		return new ScoreBreakdown(foundTargetIds().size(), guessesRemaining());
+		return new ScoreBreakdown(foundTargetIds().size(), rightCountryTargetIds().size(), guessesRemaining());
 	}
 
 	/**
@@ -133,21 +137,23 @@ public class PlaySession {
 		Map<Long, Integer> foundBy = guesses.stream()
 				.filter(Guess::isHit)
 				.collect(Collectors.toMap(Guess::matchedTargetId, Guess::seq));
+		Set<Long> rightCountry = rightCountryTargetIds();
 		List<Reveal.RevealedTarget> revealed = targets.stream()
-				.map(target -> new Reveal.RevealedTarget(target, foundBy.get(target.id())))
+				.map(target -> new Reveal.RevealedTarget(target, foundBy.get(target.id()),
+						rightCountry.contains(target.id())))
 				.toList();
 		return new Reveal(revealed, history(), scoreBreakdown());
 	}
 
 	/**
 	 * The guesses so far as the player saw them (spec 002 AC 16). Safe while
-	 * running: a hit names only the target it found, a miss only a distance.
+	 * running: a hit names only the target it found, a miss only its hint.
 	 */
 	public List<PlayedGuess> history() {
 		return guesses.stream()
 				.<PlayedGuess>map(guess -> guess.isHit()
 						? new PlayedGuess.Hit(guess.seq(), guess.point(), targetById(guess.matchedTargetId()))
-						: new PlayedGuess.Miss(guess.seq(), guess.point(), guess.distanceToClosestUnfound()))
+						: new PlayedGuess.Miss(guess.seq(), guess.point(), guess.hint()))
 				.toList();
 	}
 
@@ -156,7 +162,13 @@ public class PlaySession {
 		return targets.stream().filter(target -> target.id() == id).findFirst().orElseThrow();
 	}
 
-	public GuessResult submitGuess(GeoPoint point) {
+	/**
+	 * Plays one tap. tapPlace is where the tap lies (country, region,
+	 * continent), looked up by the caller from the border data: a fact about
+	 * the world, like the clock. Every RULE about it — hit or miss, which hint,
+	 * what it is worth — is decided here.
+	 */
+	public GuessResult submitGuess(GeoPoint point, Place tapPlace) {
 		// The guess budget and the completion rule are enforced HERE, before
 		// anything else: no caller can spend a ninth guess or play on after
 		// the last target fell.
@@ -168,25 +180,61 @@ public class PlaySession {
 
 		// SPEC §2: when a tap lies inside several bullseyes, the closest
 		// target is found — decided here, never by the order targets arrive in.
+		// Countries play no part: a bullseye can cross a border (spec 006 AC 6).
 		Optional<Target> struck = unfound.stream()
 				.filter(target -> bullseyeRadius.contains(point.distanceTo(target.location())))
 				.min(Comparator.comparing((Target target) -> point.distanceTo(target.location())));
 
 		if (struck.isPresent()) {
 			Target target = struck.get();
-			guesses.add(new Guess(guesses.size() + 1, point, target.id(), null));
+			guesses.add(new Guess(guesses.size() + 1, point, target.id(), null, null, tapPlace.country()));
 			return new GuessResult.Hit(guesses.size(), target, Score.FOUND_TARGET, guessesRemaining());
 		}
 
-		// orElseThrow documents an invariant rather than handling a case: an
-		// incomplete session always has at least one unfound target left.
+		// Stored, never shown (spec 006 AC 11). orElseThrow documents an
+		// invariant: an incomplete session always has an unfound target left.
 		Distance toClosestUnfound = unfound.stream()
 				.map(target -> point.distanceTo(target.location()))
 				.min(Comparator.naturalOrder())
 				.orElseThrow();
 
-		guesses.add(new Guess(guesses.size() + 1, point, null, toClosestUnfound));
-		return new GuessResult.Miss(guesses.size(), toClosestUnfound, guessesRemaining());
+		Hint hint = hintFor(tapPlace, unfound);
+		guesses.add(new Guess(guesses.size() + 1, point, null, toClosestUnfound, hint, tapPlace.country()));
+		return new GuessResult.Miss(guesses.size(), hint, guessesRemaining());
+	}
+
+	/**
+	 * Spec 006 AC 1–5: the most specific area the tap shares with ANY unfound
+	 * target. Which target that is stays unsaid — the hint names the area only.
+	 */
+	private static Hint hintFor(Place tap, List<Target> unfound) {
+		if (unfound.stream().anyMatch(target -> target.place().sameCountryAs(tap))) {
+			return new Hint(HintLevel.COUNTRY, tap.country().value());
+		}
+		if (unfound.stream().anyMatch(target -> target.place().sameRegionAs(tap))) {
+			return new Hint(HintLevel.REGION, tap.region().code());
+		}
+		if (unfound.stream().anyMatch(target -> target.place().sameContinentAs(tap))) {
+			return new Hint(HintLevel.CONTINENT, tap.continent().code());
+		}
+		return Hint.COLD;
+	}
+
+	/**
+	 * Spec 006 AC 18 (Q13): unfound targets in whose country at least one MISS
+	 * landed, at any point of the round — the order of play does not matter.
+	 * Hits do not count: they found what they were aimed at.
+	 */
+	private Set<Long> rightCountryTargetIds() {
+		Set<CountryCode> missedIn = guesses.stream()
+				.filter(guess -> !guess.isHit())
+				.map(Guess::tapCountry)
+				.filter(Objects::nonNull)
+				.collect(Collectors.toUnmodifiableSet());
+		return unfoundTargets().stream()
+				.filter(target -> target.place().country() != null && missedIn.contains(target.place().country()))
+				.map(Target::id)
+				.collect(Collectors.toUnmodifiableSet());
 	}
 
 	/**

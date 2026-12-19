@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Atlas;
+
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -30,8 +32,10 @@ class SessionController {
 	private final StartSessionService startSession;
 	private final GuessService guesses;
 	private final ResultService results;
+	private final Atlas atlas;
 
-	SessionController(StartSessionService startSession, GuessService guesses, ResultService results) {
+	SessionController(StartSessionService startSession, GuessService guesses, ResultService results, Atlas atlas) {
+		this.atlas = atlas;
 		this.startSession = startSession;
 		this.guesses = guesses;
 		this.results = results;
@@ -58,7 +62,7 @@ class SessionController {
 			@RequestHeader(DEVICE_ID_HEADER) UUID deviceId) {
 		StartSessionService.Started started = startSession.start(deviceId);
 		HttpStatus status = started.created() ? HttpStatus.CREATED : HttpStatus.OK;
-		return ResponseEntity.status(status).body(StartSessionResponse.from(started));
+		return ResponseEntity.status(status).body(StartSessionResponse.from(started, atlas));
 	}
 
 	/**
@@ -67,7 +71,7 @@ class SessionController {
 	 * probed. Invalid input is a 400 problem before anything is touched.
 	 */
 	@Operation(summary = "Submit a guess in your own session")
-	@ApiResponse(responseCode = "200", description = "HIT (target name, rank, points) or MISS (distance in whole km to the closest unfound target)",
+	@ApiResponse(responseCode = "200", description = "HIT (target name, rank, points) or MISS (a hint: the most specific area shared with an unfound target)",
 			content = @Content(mediaType = "application/json", schema = @Schema(implementation = GuessResponse.class)))
 	@ApiResponse(responseCode = "400", description = "Device id, session id or coordinates missing or invalid",
 			content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
@@ -81,7 +85,7 @@ class SessionController {
 			@RequestHeader(DEVICE_ID_HEADER) UUID deviceId,
 			@PathVariable long sessionId,
 			@Valid @RequestBody GuessRequest request) {
-		return GuessResponse.from(guesses.guess(deviceId, sessionId, request.toPoint()));
+		return GuessResponse.from(guesses.guess(deviceId, sessionId, request.toPoint()), atlas);
 	}
 
 	/**
@@ -102,7 +106,7 @@ class SessionController {
 			@Parameter(description = "Anonymous player identity (M1), a UUID the client generates once")
 			@RequestHeader(DEVICE_ID_HEADER) UUID deviceId,
 			@PathVariable long sessionId) {
-		return ResultResponse.from(results.result(deviceId, sessionId));
+		return ResultResponse.from(results.result(deviceId, sessionId), atlas);
 	}
 
 	@ExceptionHandler(SessionNotFoundException.class)

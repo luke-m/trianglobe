@@ -48,8 +48,12 @@ class GuessEndpointTest extends PostgresIntegrationTest {
 	/** The only fields a client may see — one whitelist per outcome. */
 	static final Set<String> HIT_FIELDS = Set.of(
 			"result", "seq", "targetName", "rank", "points", "guessesRemaining", "completed");
-	static final Set<String> MISS_FIELDS = Set.of(
-			"result", "seq", "distanceKm", "guessesRemaining", "completed");
+	/** Spec 006: a miss carries a hint, no distance. A cold hint is just its level. */
+	static final Set<String> COLD_MISS_FIELDS = Set.of(
+			"result", "seq", "hint", "level", "guessesRemaining", "completed");
+	/** A hint that names an area also lists the area's countries (AC 12). */
+	static final Set<String> NAMED_MISS_FIELDS = Set.of(
+			"result", "seq", "hint", "level", "areaName", "countryCodes", "guessesRemaining", "completed");
 	static final Set<String> PROBLEM_FIELDS = Set.of("title", "status", "detail", "instance"); // "type" is omitted while it is the default about:blank
 
 	@Autowired
@@ -119,29 +123,62 @@ class GuessEndpointTest extends PostgresIntegrationTest {
 		assertEquals(new TreeSet<>(HIT_FIELDS), allFieldNames(json.readTree(body)));
 	}
 
-	// AC 2
+	// spec 002 AC 2, spec 006 AC 4 + 11: a tap at open sea is a cold miss, no distance
 	@Test
-	void aTapFarFromEveryTargetIsAMissWithTheDistanceInWholeKm() throws Exception {
-		long expectedKm = Math.round(new GeoPoint(FAR_LAT, FAR_LNG).distanceTo(closestFixtureTarget()).km());
-
+	void aTapFarOutAtSeaIsAColdMissWithoutDistance() throws Exception {
 		String body = body(guess(FAR_LAT, FAR_LNG)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.result").value("MISS"))
 				.andExpect(jsonPath("$.seq").value(1))
-				.andExpect(jsonPath("$.distanceKm").value(expectedKm))
+				.andExpect(jsonPath("$.hint.level").value("NONE"))
 				.andExpect(jsonPath("$.guessesRemaining").value(7))
 				.andExpect(jsonPath("$.completed").value(false)));
 
-		assertEquals(new TreeSet<>(MISS_FIELDS), allFieldNames(json.readTree(body)));
-		assertFalse(body.contains("."), "distance must be whole km: " + body);
+		assertEquals(new TreeSet<>(COLD_MISS_FIELDS), allFieldNames(json.readTree(body)));
 	}
 
-	private static GeoPoint closestFixtureTarget() {
-		GeoPoint far = new GeoPoint(FAR_LAT, FAR_LNG);
-		return TestPuzzles.TARGETS.stream()
-				.map(t -> new GeoPoint(t.lat(), t.lng()))
-				.min((a, b) -> far.distanceTo(a).compareTo(far.distanceTo(b)))
-				.orElseThrow();
+	// spec 006 AC 1, 12: Marseille lies in France, where Paris is still open
+	@Test
+	void aMissInTheCountryOfAnOpenTargetNamesTheCountry() throws Exception {
+		String body = body(guess(43.2965, 5.3698)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.result").value("MISS"))
+				.andExpect(jsonPath("$.hint.level").value("COUNTRY"))
+				.andExpect(jsonPath("$.hint.areaName").value("France"))
+				.andExpect(jsonPath("$.hint.countryCodes").value(org.hamcrest.Matchers.contains("250"))));
+
+		assertEquals(new TreeSet<>(NAMED_MISS_FIELDS), allFieldNames(json.readTree(body)));
+		assertNoTargetNamed(body);
+	}
+
+	// spec 006 AC 2: Bamako, Mali — no target in Mali, Abidjan in its region
+	@Test
+	void aMissInTheRegionOfAnOpenTargetNamesTheRegionAndItsCountries() throws Exception {
+		String body = body(guess(12.6392, -8.0029)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.hint.level").value("REGION"))
+				.andExpect(jsonPath("$.hint.areaName").value("Western Africa"))
+				.andExpect(jsonPath("$.hint.countryCodes").value(
+						org.hamcrest.Matchers.hasItems("466", "384", "686"))));
+
+		assertEquals(new TreeSet<>(NAMED_MISS_FIELDS), allFieldNames(json.readTree(body)));
+		assertNoTargetNamed(body);
+	}
+
+	// spec 006 AC 3: Nairobi — Eastern Africa holds no target, Africa does
+	@Test
+	void aMissOnTheContinentOfAnOpenTargetNamesTheContinent() throws Exception {
+		guess(-1.2921, 36.8219)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.hint.level").value("CONTINENT"))
+				.andExpect(jsonPath("$.hint.areaName").value("Africa"))
+				.andExpect(jsonPath("$.hint.countryCodes").value(org.hamcrest.Matchers.hasItems("404", "180", "384")));
+	}
+
+	private static void assertNoTargetNamed(String body) {
+		for (TestPuzzles.FixtureTarget target : TestPuzzles.TARGETS) {
+			assertFalse(body.contains(target.name()), "a hint must never name a target: " + target.name());
+		}
 	}
 
 	// AC 3 — the leak test: after a partial game nothing about the four
@@ -160,7 +197,7 @@ class GuessEndpointTest extends PostgresIntegrationTest {
 				assertFalse(body.contains(Double.toString(unfound.lng())), "leaks longitude of " + unfound.name());
 			}
 		}
-		assertEquals(new TreeSet<>(MISS_FIELDS), allFieldNames(json.readTree(miss)));
+		assertEquals(new TreeSet<>(COLD_MISS_FIELDS), allFieldNames(json.readTree(miss)));
 	}
 
 	// AC 4

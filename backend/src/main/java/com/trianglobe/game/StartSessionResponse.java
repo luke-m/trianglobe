@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Atlas;
+
 import java.util.List;
 
 /**
@@ -21,7 +23,7 @@ record StartSessionResponse(
 		boolean completed,
 		List<PlayedGuessResponse> guesses) {
 
-	static StartSessionResponse from(StartSessionService.Started started) {
+	static StartSessionResponse from(StartSessionService.Started started, Atlas atlas) {
 		return new StartSessionResponse(
 				started.sessionId(),
 				started.puzzle().questionText(),
@@ -30,6 +32,6 @@ record StartSessionResponse(
 				started.puzzle().targets().size(),
 				started.puzzle().bullseyeRadiusKm(),
 				started.session().isCompleted(),
-				started.session().history().stream().map(PlayedGuessResponse::from).toList());
+				started.session().history().stream().map(guess -> PlayedGuessResponse.from(guess, atlas)).toList());
 	}
 }

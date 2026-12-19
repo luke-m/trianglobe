@@ -1,5 +1,6 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.CountryCode;
 import com.trianglobe.geography.GeoPoint;
 import com.trianglobe.geography.Distance;
 
@@ -94,11 +95,15 @@ public class PlaySessionStore {
 	@Transactional
 	public void append(long sessionId, Guess guess) {
 		jdbc.sql("""
-				insert into guess (session_id, seq, lat, lng, matched_target_id, distance_km)
-				values (?, ?, ?, ?, ?, ?)""")
+				insert into guess (session_id, seq, lat, lng, matched_target_id, distance_km,
+				                   tap_country, hint_level, hint_area_code)
+				values (?, ?, ?, ?, ?, ?, ?, ?, ?)""")
 				.params(sessionId, guess.seq(), guess.point().lat(), guess.point().lng(),
 						guess.matchedTargetId(),
-						guess.distanceToClosestUnfound() == null ? null : guess.distanceToClosestUnfound().km())
+						guess.distanceToClosestUnfound() == null ? null : guess.distanceToClosestUnfound().km(),
+						guess.tapCountry() == null ? null : guess.tapCountry().value(),
+						guess.hint() == null ? null : guess.hint().level().name(),
+						guess.hint() == null ? null : guess.hint().areaCode())
 				.update();
 		jdbc.sql("update play_session set guesses_used = ? where id = ?")
 				.params(guess.seq(), sessionId)
@@ -120,17 +125,21 @@ public class PlaySessionStore {
 	@Transactional(readOnly = true)
 	public List<Guess> guessesOf(long sessionId) {
 		return jdbc.sql("""
-				select seq, lat, lng, matched_target_id, distance_km
+				select seq, lat, lng, matched_target_id, distance_km, tap_country, hint_level, hint_area_code
 				from guess where session_id = ? order by seq""")
 				.param(sessionId)
 				.query((rs, rowNum) -> {
 					Long matchedTargetId = rs.getObject("matched_target_id", Long.class);
 					Double distanceKm = rs.getObject("distance_km", Double.class);
+					String tapCountry = rs.getString("tap_country");
+					String hintLevel = rs.getString("hint_level");
 					return new Guess(
 							rs.getInt("seq"),
 							new GeoPoint(rs.getDouble("lat"), rs.getDouble("lng")),
 							matchedTargetId,
-							distanceKm == null ? null : new Distance(distanceKm));
+							distanceKm == null ? null : new Distance(distanceKm),
+							hintLevel == null ? null : new Hint(HintLevel.valueOf(hintLevel), rs.getString("hint_area_code")),
+							tapCountry == null ? null : new CountryCode(tapCountry));
 				})
 				.list();
 	}

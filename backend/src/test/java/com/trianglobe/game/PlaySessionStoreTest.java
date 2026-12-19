@@ -1,5 +1,6 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Atlas;
 import com.trianglobe.geography.GeoPoint;
 
 import java.time.Instant;
@@ -39,6 +40,8 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 
 	private static final LocalDate DAY = LocalDate.of(2026, 12, 16);
 	private static final GeoPoint FAR_FROM_EVERYTHING = new GeoPoint(-60.0, -150.0);
+
+	private static final Atlas ATLAS = Atlas.fromClasspath();
 
 	@Autowired
 	private PlaySessionStore store;
@@ -140,9 +143,9 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	@Test
 	void appendedGuessesComeBackInOrderAndCountAsUsed() {
 		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
-		PlaySession session = PlaySessionFactory.fresh(puzzle);
-		session.submitGuess(FAR_FROM_EVERYTHING);
-		session.submitGuess(location(2));
+		PlaySession session = PlaySessionFactory.fresh(puzzle, ATLAS);
+		play(session, FAR_FROM_EVERYTHING);
+		play(session, location(2));
 
 		session.guesses().forEach(guess -> store.append(sessionId, guess));
 
@@ -178,9 +181,9 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	@Test
 	void halfPlayedSessionRoundTrips() {
 		assertRoundTrip(session -> {
-			session.submitGuess(location(1));
-			session.submitGuess(FAR_FROM_EVERYTHING);
-			session.submitGuess(location(3));
+			play(session, location(1));
+			play(session, FAR_FROM_EVERYTHING);
+			play(session, location(3));
 		});
 	}
 
@@ -188,7 +191,7 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	void sessionFinishedByTheBudgetRoundTrips() {
 		assertRoundTrip(session -> {
 			for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
-				session.submitGuess(FAR_FROM_EVERYTHING);
+				play(session, FAR_FROM_EVERYTHING);
 			}
 		});
 	}
@@ -197,9 +200,27 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 	void sessionFinishedByFindingEverythingRoundTrips() {
 		assertRoundTrip(session -> {
 			for (int rank = 1; rank <= 5; rank++) {
-				session.submitGuess(location(rank));
+				play(session, location(rank));
 			}
 		});
+	}
+
+	/** As GuessService plays a tap: with its real place from the border data. */
+	private static void play(PlaySession session, GeoPoint point) {
+		session.submitGuess(point, ATLAS.placeOf(point));
+	}
+
+	@Test
+	void hintsAndTapCountriesRoundTrip() {
+		// spec 006 AC 9: Marseille is a miss in France while Paris is unfound
+		assertRoundTrip(session -> {
+			play(session, new GeoPoint(43.2965, 5.3698));
+			play(session, FAR_FROM_EVERYTHING);
+		});
+		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
+		Guess marseille = store.guessesOf(sessionId).getFirst();
+		assertEquals(new Hint(HintLevel.COUNTRY, "250"), marseille.hint());
+		assertEquals("250", marseille.tapCountry().value());
 	}
 
 	private GeoPoint location(int rank) {
@@ -209,11 +230,11 @@ class PlaySessionStoreTest extends PostgresIntegrationTest {
 
 	private void assertRoundTrip(Consumer<PlaySession> play) {
 		long sessionId = store.startOrGet(playerId, puzzle.id()).id();
-		PlaySession original = PlaySessionFactory.fresh(puzzle);
+		PlaySession original = PlaySessionFactory.fresh(puzzle, ATLAS);
 		play.accept(original);
 		guessesAppended(sessionId, original.guesses());
 
-		PlaySession restored = PlaySessionFactory.restore(puzzle, store.guessesOf(sessionId));
+		PlaySession restored = PlaySessionFactory.restore(puzzle, store.guessesOf(sessionId), ATLAS);
 
 		assertEquals(original.guesses(), restored.guesses());
 		assertEquals(original.guessesRemaining(), restored.guessesRemaining());

@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Atlas;
+
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,9 +23,11 @@ public class StartSessionService {
 	private final PublishedPuzzles publishedPuzzles;
 	private final Players players;
 	private final PlaySessionStore sessions;
+	private final Atlas atlas;
 
 	StartSessionService(PuzzleDay puzzleDay, PublishedPuzzles publishedPuzzles, Players players,
-			PlaySessionStore sessions) {
+			PlaySessionStore sessions, Atlas atlas) {
+		this.atlas = atlas;
 		this.puzzleDay = puzzleDay;
 		this.publishedPuzzles = publishedPuzzles;
 		this.players = players;
@@ -42,7 +46,7 @@ public class StartSessionService {
 
 		long playerId = players.idForDevice(deviceId);
 		PlaySessionStore.StartedSession stored = sessions.startOrGet(playerId, puzzle.id());
-		PlaySession session = PlaySessionFactory.restore(puzzle, sessions.guessesOf(stored.id()));
+		PlaySession session = PlaySessionFactory.restore(puzzle, sessions.guessesOf(stored.id()), atlas);
 
 		return new Started(stored.id(), stored.created(), puzzle, session);
 	}

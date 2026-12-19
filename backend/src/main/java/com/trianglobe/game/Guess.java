@@ -1,15 +1,20 @@
 package com.trianglobe.game;
 
-import com.trianglobe.geography.GeoPoint;
+import com.trianglobe.geography.CountryCode;
 import com.trianglobe.geography.Distance;
+import com.trianglobe.geography.GeoPoint;
 
 /**
  * One tap a player made, as remembered by the session (seq gives replay
- * order). Exactly one of matchedTargetId / distanceToClosestUnfound is set:
- * a guess is a hit or a miss, same rule the guess table enforces with its
- * hit-XOR-miss check constraint.
+ * order). A guess is a hit (matchedTargetId) XOR a miss (distance and hint),
+ * the same rule the guess table enforces with its check constraints.
+ *
+ * <p>tapCountry: the country the tap landed in, null at open sea (spec 006);
+ * partial points are computed from it. The distance is stored but never sent
+ * to the client any more (spec 006 AC 11).
  */
-public record Guess(int seq, GeoPoint point, Long matchedTargetId, Distance distanceToClosestUnfound) {
+public record Guess(int seq, GeoPoint point, Long matchedTargetId, Distance distanceToClosestUnfound, Hint hint,
+		CountryCode tapCountry) {
 
 	public Guess {
 		if (seq < 1) {
@@ -19,6 +24,10 @@ public record Guess(int seq, GeoPoint point, Long matchedTargetId, Distance dist
 			throw new IllegalArgumentException(
 					"a guess is a hit (matched target) XOR a miss (distance feedback), got target="
 							+ matchedTargetId + ", distance=" + distanceToClosestUnfound);
+		}
+		if ((matchedTargetId == null) != (hint != null)) {
+			throw new IllegalArgumentException("a miss has a hint and a hit has none, got target="
+					+ matchedTargetId + ", hint=" + hint);
 		}
 	}
 

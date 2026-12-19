@@ -142,13 +142,38 @@ class ResultEndpointTest extends PostgresIntegrationTest {
 				.andExpect(jsonPath("$.guesses[1].result").value("MISS"))
 				.andExpect(jsonPath("$.guesses[1].lat").value(-60.0))
 				.andExpect(jsonPath("$.guesses[1].lng").value(-150.0))
-				.andExpect(jsonPath("$.guesses[1].distanceKm").isNumber())
+				.andExpect(jsonPath("$.guesses[1].hint.level").value("NONE"))
+				.andExpect(jsonPath("$.guesses[1].distanceKm").doesNotExist())
 				.andExpect(jsonPath("$.score.total").value(100)));
+		assertFalse(body.contains("distanceKm"), "spec 006 AC 11: no distance in the result");
 
 		int storedScore = jdbc.sql("select score from play_session where id = ?").param(sessionId)
 				.query(Integer.class).single();
 		assertEquals(storedScore, json.readTree(body).get("score").get("total").asInt(),
 				"the revealed total must be the stored score");
+	}
+
+	// spec 006 AC 18-19: a miss in France while Paris stays unfound earns 25
+	@Test
+	void anUnfoundTargetWhoseCountryWasTappedShowsItsPartialPoints() throws Exception {
+		guess("{\"lat\": 43.2965, \"lng\": 5.3698}"); // Marseille, France
+		for (int i = 0; i < 7; i++) {
+			guess(FAR_AWAY);
+		}
+
+		ownResult()
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.targets[0].name").value("Paris"))
+				.andExpect(jsonPath("$.targets[0].found").value(false))
+				.andExpect(jsonPath("$.targets[0].rightCountry").value(true))
+				.andExpect(jsonPath("$.targets[1].rightCountry").value(false))
+				.andExpect(jsonPath("$.score.targetsFound").value(0))
+				.andExpect(jsonPath("$.score.targetsInRightCountry").value(1))
+				.andExpect(jsonPath("$.score.pointsForRightCountry").value(25))
+				.andExpect(jsonPath("$.score.total").value(25));
+
+		assertEquals(25, jdbc.sql("select score from play_session where id = ?").param(sessionId)
+				.query(Integer.class).single());
 	}
 
 	// AC 14

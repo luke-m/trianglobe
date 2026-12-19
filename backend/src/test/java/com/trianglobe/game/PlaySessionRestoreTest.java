@@ -1,5 +1,7 @@
 package com.trianglobe.game;
 
+import com.trianglobe.geography.Place;
+
 import com.trianglobe.geography.GeoPoint;
 import com.trianglobe.geography.Distance;
 
@@ -20,11 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PlaySessionRestoreTest {
 
-	private static final Target PARIS = new Target(1L, "Paris", new GeoPoint(48.8566, 2.3522), 1);
-	private static final Target MONTREAL = new Target(2L, "Montreal", new GeoPoint(45.5017, -73.5673), 2);
-	private static final Target KINSHASA = new Target(3L, "Kinshasa", new GeoPoint(-4.4419, 15.2663), 3);
-	private static final Target ABIDJAN = new Target(4L, "Abidjan", new GeoPoint(5.3600, -4.0083), 4);
-	private static final Target CASABLANCA = new Target(5L, "Casablanca", new GeoPoint(33.5731, -7.5898), 5);
+	private static final Target PARIS = new Target(1L, "Paris", new GeoPoint(48.8566, 2.3522), 1, Place.NOWHERE);
+	private static final Target MONTREAL = new Target(2L, "Montreal", new GeoPoint(45.5017, -73.5673), 2, Place.NOWHERE);
+	private static final Target KINSHASA = new Target(3L, "Kinshasa", new GeoPoint(-4.4419, 15.2663), 3, Place.NOWHERE);
+	private static final Target ABIDJAN = new Target(4L, "Abidjan", new GeoPoint(5.3600, -4.0083), 4, Place.NOWHERE);
+	private static final Target CASABLANCA = new Target(5L, "Casablanca", new GeoPoint(33.5731, -7.5898), 5, Place.NOWHERE);
 
 	private static final List<Target> TARGETS =
 			List.of(PARIS, MONTREAL, KINSHASA, ABIDJAN, CASABLANCA);
@@ -56,9 +58,9 @@ class PlaySessionRestoreTest {
 	@Test
 	void eachGuessUsesOneFromTheBudget() {
 		PlaySession session = live();
-		session.submitGuess(PARIS.location());
-		session.submitGuess(MARSEILLE);
-		session.submitGuess(MARSEILLE);
+		session.submitGuess(PARIS.location(), Place.NOWHERE);
+		session.submitGuess(MARSEILLE, Place.NOWHERE);
+		session.submitGuess(MARSEILLE, Place.NOWHERE);
 
 		assertEquals(5, session.guessesRemaining());
 	}
@@ -68,7 +70,7 @@ class PlaySessionRestoreTest {
 		// spec 002 Q1 (amends 001 AC 11): five straight hits leave 3 of the
 		// budget; they are reported, and count towards the score
 		PlaySession session = live();
-		TARGETS.forEach(target -> session.submitGuess(target.location()));
+		TARGETS.forEach(target -> session.submitGuess(target.location(), Place.NOWHERE));
 
 		assertTrue(session.isCompleted());
 		assertEquals(3, session.guessesRemaining());
@@ -89,17 +91,17 @@ class PlaySessionRestoreTest {
 	@Test
 	void restoredHalfPlayedSessionContinuesExactlyLikeTheOriginal() {
 		PlaySession original = live();
-		original.submitGuess(PARIS.location());
-		original.submitGuess(MARSEILLE);
-		original.submitGuess(MONTREAL.location());
+		original.submitGuess(PARIS.location(), Place.NOWHERE);
+		original.submitGuess(MARSEILLE, Place.NOWHERE);
+		original.submitGuess(MONTREAL.location(), Place.NOWHERE);
 
 		PlaySession restored = restoredFrom(original);
 		assertSameState(original, restored);
 
 		// the found targets stay found: re-tapping Paris is a miss in both,
 		// with the same distance feedback (closest UNFOUND target)
-		assertEquals(original.submitGuess(PARIS.location()), restored.submitGuess(PARIS.location()));
-		assertEquals(original.submitGuess(KINSHASA.location()), restored.submitGuess(KINSHASA.location()));
+		assertEquals(original.submitGuess(PARIS.location(), Place.NOWHERE), restored.submitGuess(PARIS.location(), Place.NOWHERE));
+		assertEquals(original.submitGuess(KINSHASA.location(), Place.NOWHERE), restored.submitGuess(KINSHASA.location(), Place.NOWHERE));
 		assertSameState(original, restored);
 	}
 
@@ -107,7 +109,7 @@ class PlaySessionRestoreTest {
 	void restoredSessionFinishedByTheBudgetStaysFinished() {
 		PlaySession original = live();
 		for (int i = 0; i < PlaySession.GUESS_BUDGET; i++) {
-			original.submitGuess(MARSEILLE);
+			original.submitGuess(MARSEILLE, Place.NOWHERE);
 		}
 
 		PlaySession restored = restoredFrom(original);
@@ -115,20 +117,20 @@ class PlaySessionRestoreTest {
 		assertSameState(original, restored);
 		assertTrue(restored.isCompleted());
 		assertEquals(original.score(), restored.score());
-		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(PARIS.location()));
+		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(PARIS.location(), Place.NOWHERE));
 	}
 
 	@Test
 	void restoredSessionFinishedByFindingEverythingStaysFinished() {
 		PlaySession original = live();
-		TARGETS.forEach(target -> original.submitGuess(target.location()));
+		TARGETS.forEach(target -> original.submitGuess(target.location(), Place.NOWHERE));
 
 		PlaySession restored = restoredFrom(original);
 
 		assertSameState(original, restored);
 		assertTrue(restored.isCompleted());
 		assertEquals(original.score(), restored.score());
-		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(MARSEILLE));
+		assertThrows(SessionFinishedException.class, () -> restored.submitGuess(MARSEILLE, Place.NOWHERE));
 	}
 
 	@Test
@@ -136,14 +138,14 @@ class PlaySessionRestoreTest {
 		PlaySession restored = restoredFrom(live());
 
 		assertThrows(UnsupportedOperationException.class,
-				() -> restored.guesses().add(new Guess(1, MARSEILLE, null, new Distance(1))));
+				() -> restored.guesses().add(new Guess(1, MARSEILLE, null, new Distance(1), Hint.COLD, null)));
 	}
 
 	// --- restore: stored history that no real game could have produced ------
 
 	@Test
 	void rejectsAHitOnATargetThatIsNotInThePuzzle() {
-		List<Guess> stored = List.of(new Guess(1, MARSEILLE, 99L, null));
+		List<Guess> stored = List.of(new Guess(1, MARSEILLE, 99L, null, null, null));
 
 		assertThrows(IllegalArgumentException.class,
 				() -> PlaySession.restore(TARGETS, BullseyeRadius.DEFAULT, stored));
@@ -152,8 +154,8 @@ class PlaySessionRestoreTest {
 	@Test
 	void rejectsTheSameTargetFoundTwice() {
 		List<Guess> stored = List.of(
-				new Guess(1, PARIS.location(), PARIS.id(), null),
-				new Guess(2, PARIS.location(), PARIS.id(), null));
+				new Guess(1, PARIS.location(), PARIS.id(), null, null, null),
+				new Guess(2, PARIS.location(), PARIS.id(), null, null, null));
 
 		assertThrows(IllegalArgumentException.class,
 				() -> PlaySession.restore(TARGETS, BullseyeRadius.DEFAULT, stored));
@@ -162,8 +164,8 @@ class PlaySessionRestoreTest {
 	@Test
 	void rejectsGuessesOutOfSequence() {
 		List<Guess> stored = List.of(
-				new Guess(1, MARSEILLE, null, new Distance(700)),
-				new Guess(3, MARSEILLE, null, new Distance(700)));
+				new Guess(1, MARSEILLE, null, new Distance(700), Hint.COLD, null),
+				new Guess(3, MARSEILLE, null, new Distance(700), Hint.COLD, null));
 
 		assertThrows(IllegalArgumentException.class,
 				() -> PlaySession.restore(TARGETS, BullseyeRadius.DEFAULT, stored));
@@ -173,7 +175,7 @@ class PlaySessionRestoreTest {
 	void rejectsMoreGuessesThanTheBudget() {
 		List<Guess> stored = new ArrayList<>();
 		for (int seq = 1; seq <= PlaySession.GUESS_BUDGET + 1; seq++) {
-			stored.add(new Guess(seq, MARSEILLE, null, new Distance(700)));
+			stored.add(new Guess(seq, MARSEILLE, null, new Distance(700), Hint.COLD, null));
 		}
 
 		assertThrows(IllegalArgumentException.class,
@@ -184,9 +186,9 @@ class PlaySessionRestoreTest {
 	void rejectsAGuessAfterEveryTargetWasFound() {
 		List<Guess> stored = new ArrayList<>();
 		for (Target target : TARGETS) {
-			stored.add(new Guess(stored.size() + 1, target.location(), target.id(), null));
+			stored.add(new Guess(stored.size() + 1, target.location(), target.id(), null, null, null));
 		}
-		stored.add(new Guess(stored.size() + 1, MARSEILLE, null, new Distance(700)));
+		stored.add(new Guess(stored.size() + 1, MARSEILLE, null, new Distance(700), Hint.COLD, null));
 
 		assertThrows(IllegalArgumentException.class,
 				() -> PlaySession.restore(TARGETS, BullseyeRadius.DEFAULT, stored));
