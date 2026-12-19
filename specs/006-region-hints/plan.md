@@ -123,7 +123,15 @@ pattern is computed from the surface position, so it needs no texture and turns 
 globe. Each hinted area has its own material whose stripe planes are perpendicular to the
 area's centre (stripe "pole" 90° away), so stripes run straight through the area; one
 global direction visibly fanned out from a point near Iraq. Fills keep their identity
-while the hints are unchanged, so the session reload on tab return rebuilds nothing. All fill materials draw with a
+while the hints are unchanged, so the session reload on tab return rebuilds nothing.
+Stripe position is the arc length from the stripe system's equator (asin of the dot
+product, not the plane distance), so stripes keep their width to the area's edge. Their
+period is about 60 km (1 globe unit); where that would be finer than ~6 screen pixels the
+shader switches to doubled periods, cross-fading between neighbouring octaves (the way a
+mipmap picks a texture level), so zoomed out the stripes stay visible instead of mush.
+Hover (AC 14b): globe.gl's onPolygonHover/onLabelHover name the area; that area's
+material opacity and its labels' alpha drop to 0.1. Pointer moves wake the paused render
+loop, since globe.gl only updates hover while it draws (the #13 lesson). All fill materials draw with a
 depth offset and without writing depth, and caps are triangulated finer
 (`polygonCapCurvatureResolution`), so large areas no longer sink into the globe surface —
 the first version flickered (z-fighting) over Russia and East Africa. Globe labels drop

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe } from './globeScene'
+import { areaCenter, COLOR, fillsFor, globeText, hintFillAreas, hintFills, playScene, revealScene, stripeNormal, toGlobe, withAlpha } from './globeScene'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
@@ -32,8 +32,8 @@ describe('playScene (spec 004: what the globe draws during play)', () => {
     const scene = playScene([regionMiss, countryMiss], undefined, 50, 5)
 
     expect(scene.labels).toEqual([
-      { lat: 12.6, lng: -8.0, text: 'Western Africa', color: COLOR.hint.REGION },
-      { lat: 14.5, lng: -16.0, text: 'Senegal', color: COLOR.hint.COUNTRY },
+      { lat: 12.6, lng: -8.0, text: 'Western Africa', color: COLOR.hint.REGION, area: 'Western Africa' },
+      { lat: 14.5, lng: -16.0, text: 'Senegal', color: COLOR.hint.COUNTRY, area: 'Senegal' },
     ])
   })
 
@@ -207,5 +207,24 @@ describe('stripeNormal (stripes run straight through the middle of their area)',
     expect(c[0]).toBeCloseTo(toGlobe(0, 0)[0], 6)
     expect(c[1]).toBeCloseTo(toGlobe(0, 0)[1], 6)
     expect(c[2]).toBeCloseTo(toGlobe(0, 0)[2], 6)
+  })
+})
+
+describe('hover support (spec 006 AC 14b)', () => {
+  test('a hint label knows its area, a cold one and a hit have none', () => {
+    const region: PlayedGuess = {
+      seq: 1, lat: 17, lng: -4, result: 'MISS',
+      hint: { level: 'REGION', areaName: 'Western Africa', countryCodes: ['466'] },
+    }
+    const cold: PlayedGuess = { seq: 2, lat: 0, lng: -30, result: 'MISS', hint: { level: 'NONE' } }
+    const hit: PlayedGuess = { seq: 3, lat: 48.9, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
+
+    expect(playScene([region, cold, hit], undefined, 50, 5).labels.map((l) => l.area))
+      .toEqual(['Western Africa', undefined, undefined])
+  })
+
+  test('withAlpha turns a hex colour into a translucent one', () => {
+    expect(withAlpha('#fb923c', 0.1)).toBe('rgba(251, 146, 60, 0.1)')
+    expect(withAlpha('#ffffff', 1)).toBe('rgba(255, 255, 255, 1)')
   })
 })

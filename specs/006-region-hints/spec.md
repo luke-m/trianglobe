@@ -101,11 +101,18 @@ numeric code the border data already uses.
     which reads as "wrong". Continent and region are **hatched** (stripes in their colour),
     so they stay visible on desert and other light ground; the country is a solid fill.
     Each hinted area has its own stripe direction, and within an area the stripes look
-    straight and parallel, not fanning out from a visible point. No marking may flicker or
+    straight and parallel, not fanning out from a visible point, and keep the same width
+    from the middle to the edge. Stripes are fine: zoomed in, about 60 km apart (at least
+    five across Iceland); zoomed out, never finer than a few screen pixels. Markings are
+    translucent enough that the satellite image stays readable through them. No marking may flicker or
     break into fragments while the globe moves, and returning to the tab with unchanged
     hints redraws nothing. A cold miss shows its tap in a cold colour and marks
     nothing. Where hints overlap, each country shows the hottest hint it ever got. Hints
     stay as they were said, also after the target behind them is found (Q14).
+14b. **See through on hover (added 2026-12-19 after Lukas's playtest):** with a mouse,
+    pointing at a hinted area or at a hint's label makes that area's marking and its label
+    nearly transparent (about 10 %), so mountains and rivers underneath can be read;
+    moving away restores them. Touch devices have no hover and are not covered by 006.
 14a. **Names on the globe (amended 2026-12-19):** labels on the globe show names without
     accents ("Cote d'Ivoire"), because the globe's label font has no accented Latin
     letters; text outside the globe keeps them ("Côte d'Ivoire is right.").

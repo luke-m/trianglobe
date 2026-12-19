@@ -34,10 +34,13 @@ const BULLSEYE_RING_WIDTH = 3
  * stripes in their colour, so they show on desert too; the country as a solid fill.
  */
 export const FILL: Record<Exclude<HintLevel, 'NONE'>, { color: string; opacity: number; striped: boolean }> = {
-  CONTINENT: { color: '#fde047', opacity: 0.6, striped: true },
-  REGION: { color: '#fdba74', opacity: 0.75, striped: true },
-  COUNTRY: { color: '#f97316', opacity: 0.6, striped: false },
+  CONTINENT: { color: '#fde047', opacity: 0.45, striped: true },
+  REGION: { color: '#fdba74', opacity: 0.55, striped: true },
+  COUNTRY: { color: '#f97316', opacity: 0.4, striped: false },
 }
+
+/** Opacity of a hinted area and its label while the pointer is on it (AC 14b). */
+export const HOVER_OPACITY = 0.1
 
 /**
  * The globe's label font has no accented Latin letters and draws them as "?" (spec 006
@@ -57,7 +60,14 @@ export function globeText(text: string): string {
 const HEAT: Record<HintLevel, number> = { NONE: 0, CONTINENT: 1, REGION: 2, COUNTRY: 3 }
 
 export interface Ring { points: Tap[]; color: string; width: number }
-export interface Label { lat: number; lng: number; text: string; color: string }
+/** `area`: the hinted area a miss label names, so hovering can see through both (AC 14b). */
+export interface Label { lat: number; lng: number; text: string; color: string; area?: string }
+
+/** '#rrggbb' → 'rgba(r, g, b, a)': labels fade on hover (spec 006 AC 14b). */
+export function withAlpha(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
 export interface Scene { rings: Ring[]; labels: Label[] }
 
 /** The running round (spec 004 AC 6, 7, 7a; spec 006 AC 13–15): taps with their rings and answers. */
@@ -77,7 +87,8 @@ export function playScene(
       const level = g.hint?.level ?? 'NONE'
       const color = COLOR.hint[level]
       rings.push({ points: circle(g, bullseyeRadiusKm), color, width: BULLSEYE_RING_WIDTH })
-      labels.push({ lat: g.lat, lng: g.lng, text: level === 'NONE' ? 'Cold' : globeText(g.hint?.areaName ?? ''), color })
+      const area = level === 'NONE' ? undefined : g.hint?.areaName
+      labels.push({ lat: g.lat, lng: g.lng, text: area === undefined ? 'Cold' : globeText(area), color, ...(area && { area }) })
     }
   }
   if (pendingTap) {

@@ -9,7 +9,8 @@ import {
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
 import {
-  areaCenter, FILL, hintFillAreas, playScene, revealScene, stripeNormal, type AreaFill, type Label, type Ring,
+  areaCenter, FILL, HOVER_OPACITY, hintFillAreas, playScene, revealScene, stripeNormal, withAlpha,
+  type AreaFill, type Label, type Ring,
 } from './globeScene'
 import { createTapGuard, type PointerSample } from './tapGuard'
 
@@ -23,8 +24,10 @@ const FILL_ALTITUDE = 0.001
  * flickering fragments while the globe turns (z-fighting). Finer triangles follow the curve.
  */
 const FILL_CURVATURE_RESOLUTION = 1
-/** Stripe spacing in globe units (radius 100): about 250 km, a few pixels at full view. */
-const STRIPE_PERIOD = 4
+/** Finest stripe period in globe units (radius 100 ≈ 6,371 km): about 64 km (AC 14). */
+const STRIPE_PERIOD = 1
+/** Coarsest look on screen: below this many pixels per period, stripes double their period. */
+const STRIPE_MIN_PIXELS = 6
 
 /** Border lines sit just above the surface so the texture never hides them. */
 const BORDER_ALTITUDE = 0.002
@@ -59,12 +62,24 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   // Only the hinted countries become polygons — at most a continent (~60), never all 241,
   // which is what made the polygon layer slow for the borders (#12).
   const fills = useFills(countries, guesses, reveal)
+  const [hovered, setHovered] = useState<{ area?: string; label?: Label }>({})
+  useEffect(() => {
+    for (const f of fills) {
+      const uniforms = (f.material as ShaderMaterial).uniforms
+      uniforms.opacity.value = f.area === hovered.area ? HOVER_OPACITY : FILL[f.level].opacity
+    }
+  }, [fills, hovered])
+  const labelColor = useCallback((l: object) => {
+    const label = l as Label
+    const seeThrough = label === hovered.label || (label.area !== undefined && label.area === hovered.area)
+    return seeThrough ? withAlpha(label.color, HOVER_OPACITY) : label.color
+  }, [hovered])
 
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
   const borders = useBorders(globe, ready, countries)
   useCappedPixelRatio(globe, ready)
-  useEffect(() => wake(), [rings, labels, fills, borders, size, ready, wake])
+  useEffect(() => wake(), [rings, labels, fills, borders, size, ready, wake, hovered])
   useTaps(globe, container, interactive, onTap)
 
   return (
@@ -88,6 +103,10 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           polygonAltitude={FILL_ALTITUDE}
           polygonCapCurvatureResolution={FILL_CURVATURE_RESOLUTION}
           polygonsTransitionDuration={0}
+          onPolygonHover={(f: object | null) =>
+            setHovered((h) => ({ ...h, area: (f as { area: string } | null)?.area ?? h.label?.area }))}
+          onLabelHover={(l: object | null) =>
+            setHovered({ label: (l as Label | null) ?? undefined, area: (l as Label | null)?.area })}
           pathsData={rings}
           pathPoints="points"
           pathPointLat="lat"
@@ -100,7 +119,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           labelLat="lat"
           labelLng="lng"
           labelText="text"
-          labelColor={(l: object) => (l as Label).color}
+          labelColor={labelColor}
           labelSize={1.8}
           labelDotRadius={0.5}
           labelAltitude={0.006}
@@ -125,7 +144,7 @@ function useFills(
   countries: Feature<Geometry>[],
   guesses: GlobeProps['guesses'],
   reveal: GlobeProps['reveal'],
-): { geometry: Geometry; material: Material }[] {
+): { geometry: Geometry; material: Material; area: string; level: AreaFill['level'] }[] {
   const areas = hintFillAreas(guesses, reveal)
   const key = JSON.stringify([...areas].sort(([a], [b]) => a.localeCompare(b)))
   const materials = useRef(new Map<string, Material>())
@@ -146,7 +165,7 @@ function useFills(
         material = fillMaterial(fill.level, stripeNormal(areaCenter(features.flatMap(outerRingPoints))))
         materials.current.set(id, material)
       }
-      return features.map((f) => ({ geometry: f.geometry, material: material! }))
+      return features.map((f) => ({ geometry: f.geometry, material: material!, area, level: fill.level }))
     })
     // `areas` is fully described by `key`; recomputing on a new but equal map is the rebuild we avoid
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,6 +201,7 @@ function fillMaterial(level: AreaFill['level'], normal: [number, number, number]
       period: { value: STRIPE_PERIOD },
       striped: { value: striped ? 1 : 0 },
       normal: { value: new Vector3(...normal) },
+      minPixels: { value: STRIPE_MIN_PIXELS },
     },
     vertexShader: `
       varying vec3 vPosition;
@@ -195,11 +215,20 @@ function fillMaterial(level: AreaFill['level'], normal: [number, number, number]
       uniform float period;
       uniform float striped;
       uniform vec3 normal;
+      uniform float minPixels;
       varying vec3 vPosition;
+      float stripes(float d, float p, float w) {
+        float edge = w / p;
+        return smoothstep(0.25 - edge, 0.25 + edge, abs(fract(d / p) - 0.5));
+      }
       void main() {
-        float s = dot(vPosition, normal) / period;
-        float edge = fwidth(s);
-        float stripe = smoothstep(0.25 - edge, 0.25 + edge, abs(fract(s) - 0.5));
+        // arc length (globe units) from the stripe system's equator: same width to the edge
+        float d = asin(clamp(dot(normalize(vPosition), normal), -1.0, 1.0)) * 100.0;
+        float w = fwidth(d); // globe units per screen pixel
+        // finest period that still spans minPixels; cross-fade between octaves like a mipmap
+        float level = max(log2(minPixels * w / period), 0.0);
+        float p0 = period * exp2(floor(level));
+        float stripe = mix(stripes(d, p0, w), stripes(d, 2.0 * p0, w), fract(level));
         float alpha = striped > 0.5 ? stripe : 1.0;
         gl_FragColor = vec4(color, opacity * alpha);
       }`,
@@ -290,7 +319,8 @@ function useRenderOnDemand(
     // never let the loop pause, so only the start and end of real input count.
     const onStart = () => { interacting.current = true; wake() }
     const onEnd = () => { interacting.current = false; wake() } // grace period covers inertia
-    const events = ['pointerdown', 'wheel', 'touchstart'] as const
+    // pointermove too: globe.gl updates hover (AC 14b) only while its loop draws
+    const events = ['pointerdown', 'pointermove', 'wheel', 'touchstart'] as const
     events.forEach((e) => element?.addEventListener(e, wake, { passive: true }))
     controls?.addEventListener('start', onStart)
     controls?.addEventListener('end', onEnd)
