@@ -52,7 +52,7 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
   }
 
   return (
-    <div ref={container} className={`w-full ${interactive ? 'cursor-crosshair' : 'cursor-default'}`}>
+    <div ref={container} className={`h-full w-full overflow-hidden ${interactive ? 'cursor-crosshair' : 'cursor-default'}`}>
       {size.width > 0 && (
         <ReactGlobe
           ref={globe}
@@ -181,8 +181,8 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
     const element = ref.current
     if (!element) return
     const update = () => {
-      const width = element.clientWidth
-      setSize({ width, height: Math.min(width, Math.round(window.innerHeight * 0.72)) })
+      // The container gets the height the page layout leaves for it (spec 005 AC 8a).
+      setSize({ width: element.clientWidth, height: element.clientHeight })
     }
     update()
     const observer = new ResizeObserver(update)
