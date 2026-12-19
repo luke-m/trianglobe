@@ -116,8 +116,14 @@ ADR-005.
 | `GamePanel.tsx` | guess list: "Senegal is right", "Western Africa is right", "Africa is right", "Cold" (AC 13) |
 | `RevealPanel.tsx` | "Paris — not found, right country +25"; score line for right-country points (AC 19). Hint fills hidden in the reveal (AC 17) |
 
-**Colours (proposal, cold → hot):** NONE blue tap marker, no fill; CONTINENT pale amber;
-REGION orange; COUNTRY red. Fills translucent so the satellite image shows through.
+**Colours (amended 2026-12-19 after Lukas's playtest):** NONE blue tap marker, no fill;
+CONTINENT yellow stripes; REGION orange stripes; COUNTRY solid dark orange (red read as
+"wrong guess"). Stripes come from a small shader: the pattern is computed from the surface
+position, so it needs no texture and turns with the globe. All fill materials draw with a
+depth offset and without writing depth, and caps are triangulated finer
+(`polygonCapCurvatureResolution`), so large areas no longer sink into the globe surface —
+the first version flickered (z-fighting) over Russia and East Africa. Globe labels drop
+accents: the label font has no accented Latin glyphs.
 
 **Drawing the fills — performance (#12):** globe.gl's polygon layer cost ~8,000 draw calls
 for all borders. Fills only ever cover the hinted countries (at most a continent, ~60), so

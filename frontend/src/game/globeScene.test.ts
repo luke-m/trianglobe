@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { COLOR, fillsFor, hintFills, playScene, revealScene } from './globeScene'
+import { COLOR, fillsFor, globeText, hintFills, playScene, revealScene } from './globeScene'
 import type { PlayedGuess, Result } from './types'
 
 const hit: PlayedGuess = { seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }
@@ -137,5 +137,25 @@ describe('hintFills (spec 006 AC 14: the hinted areas on the globe)', () => {
   test('the end reveal shows no hint fills (AC 17)', () => {
     expect(fillsFor([regionMiss], result)).toEqual(new Map())
     expect(fillsFor([regionMiss], undefined).size).toBe(3)
+  })
+})
+
+describe('globeText (spec 006 AC 14a: the globe font has no accented letters)', () => {
+  test('accents are dropped, the rest stays', () => {
+    expect(globeText("Côte d'Ivoire")).toBe("Cote d'Ivoire")
+    expect(globeText('Montréal — place 4 of 5')).toBe('Montreal — place 4 of 5')
+    expect(globeText('São Tomé and Príncipe')).toBe('Sao Tome and Principe')
+    expect(globeText('Curaçao, Åland, Straße, Øresund')).toBe('Curacao, Aland, Strasse, Oresund')
+  })
+
+  test('labels on the globe use it, for hints and for found cities', () => {
+    const ci: PlayedGuess = {
+      seq: 1, lat: 7.5, lng: -5.5, result: 'MISS',
+      hint: { level: 'COUNTRY', areaName: "Côte d'Ivoire", countryCodes: ['384'] },
+    }
+    const montreal: PlayedGuess = { seq: 2, lat: 45.5, lng: -73.6, result: 'HIT', targetName: 'Montréal', rank: 4 }
+
+    expect(playScene([ci, montreal], undefined, 50, 5).labels.map((l) => l.text))
+      .toEqual(["Cote d'Ivoire", 'Montreal — place 4 of 5'])
   })
 })

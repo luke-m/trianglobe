@@ -16,9 +16,10 @@ export const COLOR = {
    */
   hint: {
     NONE: '#60a5fa',
-    CONTINENT: '#fde68a',
+    CONTINENT: '#facc15',
     REGION: '#fb923c',
-    COUNTRY: '#ef4444',
+    // dark orange, not red: red reads as "wrong", but the right country is good news
+    COUNTRY: '#ea580c',
   } satisfies Record<HintLevel, string>,
   /** End reveal (spec 005 Q1): a target the player did not find. */
   unfound: '#f87171',
@@ -28,11 +29,28 @@ export const COLOR = {
 
 const BULLSEYE_RING_WIDTH = 3
 
-/** Area fills: translucent, so the satellite image and borders show through. */
-export const FILL: Record<Exclude<HintLevel, 'NONE'>, string> = {
-  CONTINENT: 'rgba(253, 230, 138, 0.22)',
-  REGION: 'rgba(251, 146, 60, 0.32)',
-  COUNTRY: 'rgba(239, 68, 68, 0.45)',
+/**
+ * How each hinted area is marked (spec 006 AC 14, amended): continent and region as
+ * stripes in their colour, so they show on desert too; the country as a solid fill.
+ */
+export const FILL: Record<Exclude<HintLevel, 'NONE'>, { color: string; opacity: number; striped: boolean }> = {
+  CONTINENT: { color: '#facc15', opacity: 0.6, striped: true },
+  REGION: { color: '#fb923c', opacity: 0.7, striped: true },
+  COUNTRY: { color: '#c2410c', opacity: 0.55, striped: false },
+}
+
+/**
+ * The globe's label font has no accented Latin letters and draws them as "?" (spec 006
+ * AC 14a), so labels on the globe drop accents: "Côte d'Ivoire" → "Cote d'Ivoire".
+ * Text outside the globe keeps them.
+ */
+export function globeText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss').replace(/[Øø]/g, (c) => (c === 'Ø' ? 'O' : 'o'))
+    .replace(/Æ/g, 'AE').replace(/æ/g, 'ae').replace(/Œ/g, 'OE').replace(/œ/g, 'oe')
+    .replace(/[Łł]/g, (c) => (c === 'Ł' ? 'L' : 'l')).replace(/[Đđ]/g, (c) => (c === 'Đ' ? 'D' : 'd'))
 }
 
 /** Cold → hot: a later hint only replaces an earlier one for a country if it is hotter. */
@@ -54,12 +72,12 @@ export function playScene(
   for (const g of guesses) {
     if (g.result === 'HIT') {
       rings.push({ points: circle(g, bullseyeRadiusKm), color: COLOR.hit, width: BULLSEYE_RING_WIDTH })
-      labels.push({ lat: g.lat, lng: g.lng, text: hitLabel(g, targetCount), color: COLOR.hit })
+      labels.push({ lat: g.lat, lng: g.lng, text: globeText(hitLabel(g, targetCount)), color: COLOR.hit })
     } else {
       const level = g.hint?.level ?? 'NONE'
       const color = COLOR.hint[level]
       rings.push({ points: circle(g, bullseyeRadiusKm), color, width: BULLSEYE_RING_WIDTH })
-      labels.push({ lat: g.lat, lng: g.lng, text: level === 'NONE' ? 'Cold' : g.hint?.areaName ?? '', color })
+      labels.push({ lat: g.lat, lng: g.lng, text: level === 'NONE' ? 'Cold' : globeText(g.hint?.areaName ?? ''), color })
     }
   }
   if (pendingTap) {
@@ -82,7 +100,7 @@ export function revealScene(result: Result, bullseyeRadiusKm: number): Scene {
   for (const t of result.targets) {
     const color = t.found ? COLOR.hit : COLOR.unfound
     rings.push({ points: circle(t, bullseyeRadiusKm), color, width: BULLSEYE_RING_WIDTH })
-    labels.push({ lat: t.lat, lng: t.lng, text: `${t.name} — place ${t.rank} of ${count}`, color })
+    labels.push({ lat: t.lat, lng: t.lng, text: globeText(`${t.name} — place ${t.rank} of ${count}`), color })
   }
   for (const g of result.guesses) labels.push({ lat: g.lat, lng: g.lng, text: '', color: COLOR.tap })
   return { rings, labels }

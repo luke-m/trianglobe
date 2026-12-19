@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactGlobe, { type GlobeMethods } from 'react-globe.gl'
 import type { Feature, Geometry } from 'geojson'
-import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
+import {
+  BufferGeometry, Color, Float32BufferAttribute, LineBasicMaterial, LineSegments, ShaderMaterial, type Material,
+} from 'three'
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
+import type { HintLevel } from './types'
 import { FILL, fillsFor, playScene, revealScene, type Label, type Ring } from './globeScene'
 import { createTapGuard, type PointerSample } from './tapGuard'
 
@@ -13,6 +16,14 @@ const BORDER_COLOR = '#e2e8f0'
 
 /** Hint fills lie on the surface, under the border lines (spec 006 AC 14). */
 const FILL_ALTITUDE = 0.001
+/**
+ * Degrees per triangle of a fill. globe.gl's default (5°) makes flat triangles across big
+ * areas like Russia that dip below the curved globe surface, which then shows through in
+ * flickering fragments while the globe turns (z-fighting). Finer triangles follow the curve.
+ */
+const FILL_CURVATURE_RESOLUTION = 1
+/** Stripe spacing in globe units (radius 100): about 250 km, a few pixels at full view. */
+const STRIPE_PERIOD = 4
 
 /** Border lines sit just above the surface so the texture never hides them. */
 const BORDER_ALTITUDE = 0.002
@@ -46,12 +57,13 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
 
   // Only the hinted countries become polygons — at most a continent (~60), never all 241,
   // which is what made the polygon layer slow for the borders (#12).
+  const materials = useFillMaterials()
   const fills = useMemo(() => {
     const levels = fillsFor(guesses, reveal)
     return countries
       .filter((f) => f.id !== undefined && levels.has(String(f.id)))
-      .map((f) => ({ geometry: f.geometry, color: FILL[levels.get(String(f.id))!] }))
-  }, [countries, guesses, reveal])
+      .map((f) => ({ geometry: f.geometry, material: materials[levels.get(String(f.id))!] }))
+  }, [countries, guesses, reveal, materials])
 
   const [ready, setReady] = useState(false)
   const wake = useRenderOnDemand(globe, container)
@@ -75,10 +87,11 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
           atmosphereColor="#93c5fd"
           polygonsData={fills}
           polygonGeoJsonGeometry="geometry"
-          polygonCapColor={(f: object) => (f as { color: string }).color}
+          polygonCapMaterial={(f: object) => (f as { material: Material }).material}
           polygonSideColor={() => 'rgba(0,0,0,0)'}
           polygonStrokeColor={() => false}
           polygonAltitude={FILL_ALTITUDE}
+          polygonCapCurvatureResolution={FILL_CURVATURE_RESOLUTION}
           polygonsTransitionDuration={0}
           pathsData={rings}
           pathPoints="points"
@@ -102,6 +115,53 @@ export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, inte
       )}
     </div>
   )
+}
+
+/**
+ * One material per hint level (spec 006 AC 14), shared by every filled country. Stripes
+ * are computed in the shader from the surface position (planes x + y + z = const cut the
+ * sphere in parallel bands), so they need no texture and turn with the globe; fwidth()
+ * softens their edges against shimmering. Every fill is drawn with a depth offset towards
+ * the camera and without writing depth, so it never fights the globe surface (no flicker).
+ */
+function useFillMaterials(): Record<Exclude<HintLevel, 'NONE'>, Material> {
+  const materials = useMemo(() => {
+    const make = ({ color, opacity, striped }: (typeof FILL)[keyof typeof FILL]) => new ShaderMaterial({
+      uniforms: {
+        color: { value: new Color(color) },
+        opacity: { value: opacity },
+        period: { value: STRIPE_PERIOD },
+        striped: { value: striped ? 1 : 0 },
+      },
+      vertexShader: `
+        varying vec3 vPosition;
+        void main() {
+          vPosition = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 color;
+        uniform float opacity;
+        uniform float period;
+        uniform float striped;
+        varying vec3 vPosition;
+        void main() {
+          float s = (vPosition.x + vPosition.y + vPosition.z) / period;
+          float edge = fwidth(s);
+          float stripe = smoothstep(0.25 - edge, 0.25 + edge, abs(fract(s) - 0.5));
+          float alpha = striped > 0.5 ? stripe : 1.0;
+          gl_FragColor = vec4(color, opacity * alpha);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    })
+    return { CONTINENT: make(FILL.CONTINENT), REGION: make(FILL.REGION), COUNTRY: make(FILL.COUNTRY) }
+  }, [])
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials])
+  return materials
 }
 
 /**

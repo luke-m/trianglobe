@@ -95,11 +95,17 @@ numeric code the border data already uses.
 
 13. **Hint named (Q5):** each miss shows its hint in the guess list with the area's name
     ("Western Africa is right", "Cold").
-14. **Hint coloured (Q6):** the area of every miss hint is filled on the globe on a cold →
-    hot scale: continent warm-ish, region warmer, country hot. A cold miss shows its tap in
-    a cold colour and fills nothing. Where hints overlap, each country shows the hottest
-    hint it ever got. Hints stay coloured as they were said, also after the target behind
-   them is found (Q14). Exact colours are a design choice in the plan (blue → red is fine).
+14. **Hint coloured (Q6, amended 2026-12-19 after Lukas's playtest):** the area of every
+    miss hint is marked on the globe on a cold → hot scale: continent yellow, region
+    orange, country dark orange — never red, which reads as "wrong". Continent and region
+    are **hatched** (parallel stripes in their colour), so they stay visible on desert and
+    other light ground; the country is a solid fill. No marking may flicker or break into
+    fragments while the globe moves. A cold miss shows its tap in a cold colour and marks
+    nothing. Where hints overlap, each country shows the hottest hint it ever got. Hints
+    stay as they were said, also after the target behind them is found (Q14).
+14a. **Names on the globe (amended 2026-12-19):** labels on the globe show names without
+    accents ("Cote d'Ivoire"), because the globe's label font has no accented Latin
+    letters; text outside the globe keeps them ("Côte d'Ivoire is right.").
 15. **Distance ring gone:** no circle with the miss distance (replaces 004 AC 7b). The
     bullseye ring around every tap stays (004 AC 7a).
 16. **Only server data:** the frontend shows the hint the server sent and derives no area

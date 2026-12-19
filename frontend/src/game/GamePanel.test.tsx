@@ -30,3 +30,10 @@ test('a cold miss says so', () => {
 
   expect(screen.getByText(/Last guess: cold/)).toBeInTheDocument()
 })
+
+test('text outside the globe keeps its accents', () => {
+  render(<GamePanel state={playing([miss({ level: 'COUNTRY', areaName: "Côte d'Ivoire", countryCodes: ['384'] })])}
+    onRetry={noop} onRetryResult={noop} />)
+
+  expect(screen.getByText(/Last guess: Côte d'Ivoire is right/)).toBeInTheDocument()
+})
