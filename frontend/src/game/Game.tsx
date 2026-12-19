@@ -2,9 +2,10 @@
 
 import { GamePanel } from './GamePanel'
 import { LazyGlobe } from './LazyGlobe'
+import { RevealPanel } from './RevealPanel'
 import { usePlaySession } from './usePlaySession'
 
-/** Today's puzzle: panel on top, globe below (spec 004); the end reveal once the result is in (005). */
+/** Today's puzzle: panel on top, globe below (spec 004); the result list under the globe once the round's result is in (005). */
 export function Game() {
   const { state, tap, retry, retryResult } = usePlaySession()
   const session = 'session' in state ? state.session : null
@@ -23,6 +24,7 @@ export function Game() {
           reveal={state.phase === 'finished' ? state.result : undefined}
         />
       )}
+      {state.phase === 'finished' && state.result && <RevealPanel result={state.result} />}
     </div>
   )
 }
