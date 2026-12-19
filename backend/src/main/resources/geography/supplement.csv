@@ -1,0 +1,7 @@
+feature,region_code,continent_code,note
+name:Somaliland,014,002,no ISO code in the border data; Eastern Africa (as Somalia)
+name:Kosovo,039,150,no ISO code in the border data; Southern Europe
+name:N. Cyprus,145,142,no ISO code in the border data; Western Asia (as Cyprus)
+name:Indian Ocean Ter.,053,009,no ISO code in the border data; Australia and New Zealand (as Christmas Island)
+name:Siachen Glacier,034,142,no ISO code in the border data; Southern Asia
+code:158,030,142,Taiwan: ISO code in the border data but not listed by M49; Eastern Asia
