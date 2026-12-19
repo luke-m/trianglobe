@@ -4,7 +4,7 @@ import { GamePanel } from './GamePanel'
 import { LazyGlobe } from './LazyGlobe'
 import { usePlaySession } from './usePlaySession'
 
-/** Today's puzzle: panel on top, globe below (spec 004). */
+/** Today's puzzle: panel on top, globe below (spec 004); the end reveal once the result is in (005). */
 export function Game() {
   const { state, tap, retry, retryResult } = usePlaySession()
   const session = 'session' in state ? state.session : null
@@ -20,6 +20,7 @@ export function Game() {
           pendingTap={state.phase === 'submitting' ? state.pendingTap : undefined}
           interactive={state.phase === 'playing' && !state.needsReload}
           onTap={(where) => void tap(where)}
+          reveal={state.phase === 'finished' ? state.result : undefined}
         />
       )}
     </div>

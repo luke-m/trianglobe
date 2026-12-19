@@ -1,13 +1,13 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Game } from './Game'
 import type { GlobeProps } from './globeProps'
 
 // WebGL can't run in jsdom: the globe is replaced by a stub that taps a fixed point
 // and lists what it was asked to draw.
 vi.mock('./LazyGlobe', () => ({
-  LazyGlobe: ({ guesses, bullseyeRadiusKm, onTap, interactive }: GlobeProps) => (
+  LazyGlobe: ({ guesses, bullseyeRadiusKm, onTap, interactive, reveal }: GlobeProps) => (
     <div>
       <button disabled={!interactive} onClick={() => onTap({ lat: 48.85, lng: 2.35 })}>tap globe</button>
       <ul aria-label="markers">
@@ -15,6 +15,7 @@ vi.mock('./LazyGlobe', () => ({
           <li key={g.seq}>{g.result} {g.targetName ?? g.distanceKm} r{bullseyeRadiusKm}</li>
         ))}
       </ul>
+      <p>{reveal ? `globe reveal: ${reveal.targets.map((t) => t.name).join(', ')}` : 'globe: no reveal'}</p>
     </div>
   ),
 }))
@@ -33,6 +34,16 @@ function json(status: number, body: unknown = {}) {
 const session = (overrides = {}) => ({
   sessionId: 7, questionText: 'Largest French-speaking cities?', guessBudget: 8,
   guessesRemaining: 8, targetCount: 5, bullseyeRadiusKm: 50, completed: false, guesses: [],
+  ...overrides,
+})
+const result = (overrides = {}) => ({
+  sessionId: 7, questionText: 'Largest French-speaking cities?',
+  targets: [
+    { name: 'Kinshasa', rank: 1, lat: -4.32, lng: 15.31, found: false },
+    { name: 'Paris', rank: 2, lat: 48.86, lng: 2.35, found: true, foundByGuess: 1 },
+  ],
+  guesses: [],
+  score: { targetsFound: 1, unusedGuesses: 0, pointsForTargets: 100, pointsForUnusedGuesses: 0, total: 100 },
   ...overrides,
 })
 const callsTo = (fragment: string) => fetchMock.mock.calls.filter(([url]) => String(url).includes(fragment))
@@ -91,7 +102,7 @@ test('hit, miss, finish: labels, counters, and the result is fetched (AC 6, 7, 1
   ]
   fetchMock.mockImplementation((url: string) => {
     if (url.endsWith('/guesses')) return json(200, answers.shift())
-    if (url.endsWith('/result')) return json(200, { sessionId: 7, questionText: 'Q', targets: [], guesses: [], score: { total: 100 } })
+    if (url.endsWith('/result')) return json(200, result())
     return json(201, session({ guessesRemaining: 2 }))
   })
   render(<Game />)
@@ -168,7 +179,7 @@ test('a failed guess shows an error, draws nothing and allows another tap (AC 11
 
 test('a session that was already finished fetches its result and accepts no taps (AC 12)', async () => {
   fetchMock.mockImplementation((url: string) => url.endsWith('/result')
-    ? json(200, { sessionId: 7, questionText: 'Q', targets: [], guesses: [], score: { total: 575 } })
+    ? json(200, result())
     : json(200, session({ completed: true, guessesRemaining: 3, guesses: [] })))
 
   render(<Game />)
@@ -176,4 +187,62 @@ test('a session that was already finished fetches its result and accepts no taps
   expect(await screen.findByText(/round is over/i)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'tap globe' })).toBeDisabled()
   await waitFor(() => expect(callsTo('/result')).toHaveLength(1))
+})
+
+describe('end reveal (spec 005)', () => {
+  test('during the round nothing is revealed and no unconfirmed city appears (AC 4)', async () => {
+    fetchMock.mockImplementation(() => json(200, session({
+      guessesRemaining: 7, guesses: [{ seq: 1, lat: 48.85, lng: 2.35, result: 'HIT', targetName: 'Paris', rank: 2 }],
+    })))
+
+    render(<Game />)
+
+    expect(await screen.findByText('globe: no reveal')).toBeInTheDocument()
+    expect(screen.queryByText(/Kinshasa/)).not.toBeInTheDocument()
+    expect(callsTo('/result')).toHaveLength(0)
+  })
+
+  test('once the round ends, the globe and the panel show every city and the score (AC 1, 6, 7)', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/guesses')) {
+        return json(200, { result: 'MISS', seq: 1, distanceKm: 300, guessesRemaining: 0, completed: true })
+      }
+      if (url.endsWith('/result')) return json(200, result())
+      return json(201, session({ guessesRemaining: 1 }))
+    })
+    render(<Game />)
+    expect(await screen.findByText('globe: no reveal')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'tap globe' }))
+
+    expect(await screen.findByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
+    const cities = screen.getByRole('list', { name: /cities/i })
+    expect(cities).toHaveTextContent(/Kinshasa — not found/)
+    expect(cities).toHaveTextContent(/Paris — found with guess 1/)
+    expect(screen.getByText('Total 100')).toBeInTheDocument()
+  })
+
+  test('a failed result fetch keeps the round as it was; retry shows the reveal (AC 5)', async () => {
+    let resultCalls = 0
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/result')) return ++resultCalls === 1 ? json(503) : json(200, result())
+      return json(200, session({ completed: true, guessesRemaining: 0 }))
+    })
+    render(<Game />)
+
+    await userEvent.click(await screen.findByRole('button', { name: /load result/i }))
+
+    expect(await screen.findByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
+    expect(screen.getByText('Total 100')).toBeInTheDocument()
+  })
+
+  test('a reload after the round shows the reveal again (AC 8)', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith('/result') ? json(200, result()) : json(200, session({ completed: true, guessesRemaining: 0 })))
+
+    render(<Game />)
+
+    expect(await screen.findByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /cities/i })).toBeInTheDocument()
+  })
 })

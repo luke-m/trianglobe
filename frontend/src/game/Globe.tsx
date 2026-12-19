@@ -6,7 +6,7 @@ import type { Feature, Geometry } from 'geojson'
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
 import { borderLinePositions, bordersFromTopology } from './borders'
 import type { GlobeProps } from './globeProps'
-import { playScene, type Label, type Ring } from './globeScene'
+import { playScene, revealScene, type Label, type Ring } from './globeScene'
 
 const BORDER_COLOR = '#e2e8f0'
 
@@ -23,19 +23,21 @@ const MAX_PIXEL_RATIO = 1.5
 const IDLE_BEFORE_PAUSE_MS = 1500
 
 /**
- * The 3D globe (spec 004 AC 6, 7, 7a, 7b, 12a, 13). It only draws what it is given and
+ * The 3D globe (spec 004 AC 6, 7, 7a, 7b, 12a, 13; the end reveal of spec 005). It only draws what it is given and
  * reports taps; every answer comes from the server via the play flow. Checked by hand
  * (jsdom has no WebGL).
  */
-export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, interactive, onTap }: GlobeProps) {
+export function Globe({ guesses, bullseyeRadiusKm, targetCount, pendingTap, interactive, onTap, reveal }: GlobeProps) {
   const container = useRef<HTMLDivElement>(null)
   const size = useSize(container)
   const countries = useCountries()
   const globe = useRef<GlobeMethods | undefined>(undefined)
 
   const { rings, labels } = useMemo(
-    () => playScene(guesses, pendingTap, bullseyeRadiusKm, targetCount),
-    [guesses, pendingTap, bullseyeRadiusKm, targetCount],
+    () => reveal
+      ? revealScene(reveal, bullseyeRadiusKm)
+      : playScene(guesses, pendingTap, bullseyeRadiusKm, targetCount),
+    [reveal, guesses, pendingTap, bullseyeRadiusKm, targetCount],
   )
 
   const [ready, setReady] = useState(false)

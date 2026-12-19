@@ -1,4 +1,4 @@
-import type { PlayedGuess, Tap } from './types'
+import type { PlayedGuess, Result, Tap } from './types'
 
 /** What the globe draws and reports. Shared by the real globe and the test stub. */
 export interface GlobeProps {
@@ -10,6 +10,11 @@ export interface GlobeProps {
   /** False while a guess is in flight, a reload is due, or the round is over. */
   interactive: boolean
   onTap: (tap: Tap) => void
+  /**
+   * The finished round's result (spec 005). When set, the globe draws the end reveal
+   * instead of the play view. Only ever set from the result of a finished session.
+   */
+  reveal?: Result
 }
 
 /** "Paris — place 2 of 5" (spec 004 AC 6): on the globe and in the found list. */
