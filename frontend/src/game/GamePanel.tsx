@@ -5,10 +5,12 @@ interface Props {
   state: PlayState
   onRetry: () => void
   onRetryResult: () => void
+  /** Set once the result dialog has been closed: reopens it (spec 005 AC 5a). */
+  onShowResult?: () => void
 }
 
 /** Question, progress and every status message of the play flow (spec 004). */
-export function GamePanel({ state, onRetry, onRetryResult }: Props) {
+export function GamePanel({ state, onRetry, onRetryResult, onShowResult }: Props) {
   if (state.phase === 'loading') return <Message>Loading today&apos;s puzzle…</Message>
   if (state.phase === 'noPuzzle') {
     return <Message>There is no puzzle today. Come back tomorrow!</Message>
@@ -65,6 +67,11 @@ export function GamePanel({ state, onRetry, onRetryResult }: Props) {
             The round is over — {foundCount === session.targetCount
               ? `all ${session.targetCount} found!`
               : left === 0 ? `out of guesses. You found ${foundCount} of ${session.targetCount}.` : 'thanks for playing.'}
+            {onShowResult && (
+              <button onClick={onShowResult} className="ml-2 rounded bg-slate-700 px-2 py-0.5 hover:bg-slate-600">
+                Show result
+              </button>
+            )}
             {state.resultFailed && (
               <button onClick={onRetryResult} className="ml-2 rounded bg-slate-700 px-2 py-0.5 hover:bg-slate-600">
                 Load result

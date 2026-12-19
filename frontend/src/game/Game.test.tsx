@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Game } from './Game'
@@ -199,6 +199,8 @@ describe('end reveal (spec 005)', () => {
 
     expect(await screen.findByText('globe: no reveal')).toBeInTheDocument()
     expect(screen.queryByText(/Kinshasa/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /show result/i })).not.toBeInTheDocument()
     expect(callsTo('/result')).toHaveLength(0)
   })
 
@@ -216,10 +218,11 @@ describe('end reveal (spec 005)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'tap globe' }))
 
     expect(await screen.findByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
-    const cities = screen.getByRole('list', { name: /cities/i })
+    const dialog = screen.getByRole('dialog', { name: /result/i })
+    const cities = within(dialog).getByRole('list', { name: /cities/i })
     expect(cities).toHaveTextContent(/Kinshasa — not found/)
     expect(cities).toHaveTextContent(/Paris — found with guess 1/)
-    expect(screen.getByText('Total 100')).toBeInTheDocument()
+    expect(within(dialog).getByText('Total 100')).toBeInTheDocument()
   })
 
   test('a failed result fetch keeps the round as it was; retry shows the reveal (AC 5)', async () => {
@@ -243,6 +246,23 @@ describe('end reveal (spec 005)', () => {
     render(<Game />)
 
     expect(await screen.findByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: /cities/i })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /result/i })).toBeInTheDocument()
+  })
+
+  test('the result dialog closes and reopens; the reveal stays on the globe (AC 5a)', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith('/result') ? json(200, result()) : json(200, session({ completed: true, guessesRemaining: 0 })))
+    render(<Game />)
+    await screen.findByRole('dialog', { name: /result/i })
+
+    await userEvent.click(screen.getByRole('button', { name: /close/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('globe reveal: Kinshasa, Paris')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /show result/i }))
+    expect(screen.getByRole('dialog', { name: /result/i })).toHaveTextContent('Total 100')
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
