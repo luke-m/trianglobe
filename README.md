@@ -19,7 +19,11 @@ Docker · GitHub Actions · AWS (EC2, ECR, IAM/OIDC) via Terraform
 ## Local development
 
 ```bash
-# Backend (http://localhost:8080) — needs the Compose Postgres running;
+# Everything in one terminal: Postgres, backend (dev profile) and frontend dev server.
+# Play at http://localhost:3000; Ctrl-C stops all three (the database volume stays).
+scripts/dev.sh
+
+# Or one by one — backend (http://localhost:8080), needs the Compose Postgres running;
 # the dev profile creates a sample puzzle for today and tomorrow
 docker compose up -d db
 cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev

@@ -98,4 +98,5 @@ vocabulary for interviews. Every report states:
     so the integration test errors out. Until a `~/.testcontainers.properties` fixes it for
     good, prefix with `DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`.
 - Frontend dev / tests: `npm run dev` / `npm test`
-- Local stack: `docker compose up`
+- Local dev stack in one terminal (Postgres + Spring Boot dev profile + `next dev` on :3000, Ctrl-C stops all): `scripts/dev.sh`
+- Local stack in the production image: `docker compose up`
