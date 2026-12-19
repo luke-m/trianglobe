@@ -58,6 +58,10 @@ hand in the browser preview.
 5. **Tap vs. drag** (AC 13): globe.gl's `onGlobeClick` fires only for a click without a
    drag. That is the library's behaviour, so it is checked by hand, not re-implemented.
    If the check fails, a small pointer-distance guard goes into `Globe.tsx`.
+   *Superseded by issue #13 (2026-12-19):* the library let a pinch or drag on phones
+   through and dropped some desktop clicks while the render loop was paused, so a pure,
+   unit-tested tap guard (`tapGuard.ts`) now decides what a tap is, and the tap point is
+   ray-cast onto the globe with `toGlobeCoords`.
 6. **Result fetched, not shown** (AC 12): the reducer keeps the result response in its
    `finished` state; 005 renders it. A failing result fetch shows a retry, the round
    stays over.

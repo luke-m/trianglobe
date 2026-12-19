@@ -300,3 +300,19 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   measurable checks (performance, scrollbar at several window sizes, console errors);
   Lukas does the hands-on "how does it feel" testing.
 
+
+## Chore #13 — Tap vs. pinch/drag on the globe (2026-12-19)
+
+- **A plan decision trusted the library and was wrong.** 004 plan decision 5 relied on
+  globe.gl's `onGlobeClick` to tell taps from drags and left it to a hand check. On
+  phones a pinch or drag still sent a guess, and on desktop about 2 of 10 clicks sent
+  nothing: the library acts on a hover state that only its render loop updates, and
+  that loop pauses when idle since #12. Two of our own changes (render on demand,
+  library click handling) interacted. Fixed with a pure tap guard, unit-tested first
+  (14 tests seen red), plus a direct ray-cast of the tap point.
+- **The brief's premise was wrong, caught by checking.** It said `next dev` listens on
+  localhost only; `lsof` showed it on all interfaces. `scripts/dev.sh` is now explicitly
+  localhost-only, with `--lan` as the opt-in for phone testing.
+- **Measurable check:** in the production build, 8 of 8 clicks after the render loop had
+  paused sent a guess; a drag and a click into space sent none. Lukas checked pinch,
+  rotate and tap on his Android phone over Wi-Fi: works, no remarks.
