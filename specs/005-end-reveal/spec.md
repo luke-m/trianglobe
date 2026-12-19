@@ -1,6 +1,6 @@
 # 005 — End reveal and score breakdown
 
-**Status:** approved 2026-12-19 · **Milestone:** M2 · **Owner:** Lukas
+**Status:** implemented 2026-12-19 · **Milestone:** M2 · **Owner:** Lukas
 
 ## What
 

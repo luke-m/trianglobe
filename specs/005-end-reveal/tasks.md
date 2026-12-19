@@ -1,6 +1,6 @@
 # 005 — End reveal and score breakdown: Tasks
 
-**Status:** approved 2026-12-19 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
+**Status:** implemented 2026-12-19 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
 Each task starts with its failing tests, ends green, and is committed on its own
 (conventional commit). ⚠ marks the tasks containing a "needs human review" area.

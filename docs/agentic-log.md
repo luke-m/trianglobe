@@ -262,3 +262,28 @@ site playable end to end. Lukas ran `terraform apply` and the manual smoke test 
   measured frame rate before the push.
 - **Pre-existing, not from 004:** `npm audit` reports 4 advisories in dev tooling
   (vite, vitest, undici); production dependencies have none.
+
+## 005 — End reveal and score breakdown (2026-12-19)
+
+- **Lukas cut the scope in half at the spec stage.** The agent's first draft bundled
+  reveal, score, emoji share text, clipboard copy over plain HTTP and mobile checks,
+  with eight open questions. Lukas found it too much for one feature: the share text
+  has no value before there are players, so it moved to M5 (#14). Mobile touch is no
+  gate (players expected on desktop; #13 right after 005). Without copying, the HTTP
+  clipboard workaround fell away, and Lukas asked for HTTPS soon instead of more
+  workarounds (#15). Lesson: the SPEC §9 milestone list is a menu, not a bundle;
+  propose the smallest feature first.
+- **Jargon slipped into the tasks.** "Scene" (the pure data of what the globe draws)
+  was used without a plain explanation; Lukas had to ask how T2 and T4 differ.
+- **The agent broke its own spec and the hand check caught it.** The result list went
+  above the globe, although the spec says below; on a normal window the list pushed
+  the globe half off-screen. All tests were green, since none look at layout. Moved
+  under the globe in a separate fix commit.
+- **Test-first slip in T3:** the panel's test and component were written in the same
+  step, so the test was never seen failing. T1, T2 and T4 were red first.
+- **Hand check setup:** hitting cities by eye on the globe was unreliable, so two hits
+  were sent to the local API from the page console as test data; the round was then
+  finished through the UI. Performance measured with the reveal drawn: 0 WebGL draws
+  in 3 s idle (loop paused), 76 fps and 29 draw calls per frame while rotating.
+- **Found in passing, not fixed:** two of about ten desktop clicks on the globe sent
+  no guess. Not investigated; noted on #13, whose own tap guard should cover it.
