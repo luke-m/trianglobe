@@ -1,6 +1,6 @@
 # 005 — End reveal and score breakdown: Tasks
 
-**Status:** implemented 2026-12-19 · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
+**Status:** amended 2026-12-19 (T7–T9 added) · **Spec:** [spec.md](spec.md) · **Plan:** [plan.md](plan.md)
 
 Each task starts with its failing tests, ends green, and is committed on its own
 (conventional commit). ⚠ marks the tasks containing a "needs human review" area.
@@ -15,6 +15,9 @@ stay parked.
 | T3 | **`RevealPanel`** (list + score) and wiring into `GamePanel` | Targets in rank order; "found with guess N" or "not found"; score lines exactly as sent, singular/plural ("1 unused guess"); total. | 6, 7 |
 | T4 ⚠ | **Reveal on the globe** (`reveal` prop, `Game.tsx`, `Globe.tsx` draws `revealScene`) | Page flow with the globe stub: no reveal and no unconfirmed target name during play; after the round the stub and panel get the reveal; result fetch fails → retry → reveal; already finished session on load → reveal. | 1, 4, 5, 8 |
 | T5 | **Hand check** on desktop in the production build (`prod-build`, :8081): a won and a lost round, colours, labels, taps next to targets; CPU idle after the loop pauses; rotation smooth with the reveal drawn | — | 1–3, 9 |
+| T7 | **Result dialog** (`ResultDialog.tsx`, open state in `Game.tsx`, "Show result" button) | Opens by itself when the result arrives; close button and Escape close it; "Show result" reopens it; a finished round on load opens it; nothing of it during play. | 5a, 6, 7, 8 |
+| T8 | **Full-screen layout** (`page.tsx`, `Game.tsx`, `Globe.tsx` sizing) | jsdom has no layout engine: checked by hand (no page scrollbar during play and in the reveal, wheel over the globe zooms only). | 8a |
+| T9 | **Hand check again** on desktop: dialog open/close/reopen, no scrollbar at several window sizes, idle render loop and frame rate unchanged | — | 5a, 8a, 9 |
 | T6 | **Gates and wrap-up:** frontend typecheck + lint + tests + build, `./mvnw verify`, push after your go, CI green; issues reconciled; agentic log; final report; next session (#13) proposed | — | all |
 
 ## Order and stopping points

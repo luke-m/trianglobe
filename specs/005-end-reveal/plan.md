@@ -1,6 +1,6 @@
 # 005 — End reveal and score breakdown: Plan
 
-**Status:** approved 2026-12-19 · **Spec:** [spec.md](spec.md)
+**Status:** approved 2026-12-19, amended 2026-12-19 (decision 6) · **Spec:** [spec.md](spec.md)
 
 ## Approach in one paragraph
 
@@ -50,6 +50,18 @@ for the player's own finished session (409 while running, 404 for someone else's
    mesh, one draw call) — still within this plan.
 5. **Bullseye radius from the session.** The result response has no radius; the
    finished session view (start response) has it, as during play.
+
+6. **Amended 2026-12-19 (spec AC 5a, 8a): result dialog and full-screen layout.**
+   - `ResultDialog.tsx` (new): a plain overlay with `role="dialog"` and `aria-modal`,
+     a close button and Escape to close; it wraps `RevealPanel`. Not the native
+     `<dialog>` element, because jsdom does not implement `showModal()`, so the tests
+     could not open it. Whether it is open lives in `Game.tsx` as UI state (not game
+     state, so not in the reducer): open when a result arrives, closed by the player,
+     reopened by a "Show result" button in the panel's "round is over" line.
+   - Layout: `main` is exactly the window height (`h-dvh`, `overflow-hidden`), header
+     and panel take what they need, the globe area gets the rest (`flex-1 min-h-0`).
+     The globe measures its own container's height instead of 72 % of the window, so
+     it always fits and never pushes a scrollbar.
 
 ## Tests (Vitest, jsdom)
 

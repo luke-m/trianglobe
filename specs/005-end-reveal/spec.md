@@ -1,12 +1,13 @@
 # 005 — End reveal and score breakdown
 
-**Status:** implemented 2026-12-19 · **Milestone:** M2 · **Owner:** Lukas
+**Status:** amended 2026-12-19 (result modal, full-screen layout) · **Milestone:** M2 · **Owner:** Lukas
 
 ## What
 
 When a round is over, the page shows what the player could not see while playing: all
 five cities on the globe, next to the player's own taps, each with its name and rank and
-whether it was found. Below the globe, a per-city result list and the score breakdown.
+whether it was found. Over the globe, a dialog with a per-city result list and the score
+breakdown, which the player can close and open again.
 
 ## Why
 
@@ -48,10 +49,15 @@ closes M2's "playable in the browser" goal (§9) before Lukas's playtest.
 
 ### Per-target result and score
 
-6. **Result list:** the panel lists all targets in rank order, each with name, rank and
+5a. **Result dialog (amended 2026-12-19):** once the result has loaded, the result list
+   and the score breakdown (AC 6, 7) open by themselves in a dialog (modal) over the
+   globe. A close button (and the Escape key) closes it, and the globe with the reveal
+   is fully usable again. A "Show result" button reopens it as often as the player
+   likes. A reload of a finished round opens it again (AC 8).
+6. **Result list:** the dialog lists all targets in rank order, each with name, rank and
    whether it was found. Found targets also show which guess found them
    ("found with guess 3").
-7. **Score breakdown:** the panel shows the points for found targets, the points for
+7. **Score breakdown:** the dialog shows the points for found targets, the points for
    unused guesses and the total, exactly as the server sent them
    (e.g. "4 cities × 100 = 400 · 1 unused guess × 25 = 25 · Total 425"). The frontend
    computes no points (004 AC 8). No maximum score ("out of 575") is shown (Q2).
@@ -59,9 +65,18 @@ closes M2's "playable in the browser" goal (§9) before Lukas's playtest.
    tab) shows the same reveal again, because the finished session fetches its result
    again (004 AC 12).
 
+### Layout
+
+8a. **Full screen, no page scroll (amended 2026-12-19):** the page always fits the
+    browser window: header, question panel and globe share the window height, the
+    globe takes the space that is left, and no page scrollbar appears, during play or
+    in the reveal. So the mouse wheel over the globe always zooms the globe and never
+    has to scroll the page. Checked by hand on desktop.
+
 ### Quality
 
-9. **Tests:** the result list and the score display, and the reveal data handed to the
+9. **Tests:** the result list and the score display, the result dialog (opens with the
+   result, closes, reopens), and the reveal data handed to the
    globe (which targets, found or not, drawn only from the result) are covered by Vitest
    tests. The globe reveal is checked by hand on desktop in the production build
    (`prod-build` launch config, :8081), including a check that the render loop still
@@ -91,5 +106,9 @@ closes M2's "playable in the browser" goal (§9) before Lukas's playtest.
 - **Q1 Look of the reveal:** as proposed — found targets green, unfound red, each with
   label and bullseye ring; taps as small markers without labels; distance rings hidden.
   Lukas expects to adjust the look once he has seen it (visual polish: issue #10).
+- **Amendment after the hand check (2026-12-19, Lukas):** the list under the globe made
+  the page scroll, and scrolling with the cursor over the globe zooms the globe instead.
+  The app is full screen without a scrollbar (AC 8a); list and score move into a
+  dialog that opens with the result and can be closed and reopened (AC 5a).
 - **Q2 Maximum score:** left out for now; may come back later (would need the server
   to send it, since the frontend computes no points).
